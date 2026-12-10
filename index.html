@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#150a07">
+<title>Hoả Vân · Lẩu gọi món tại bàn</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23e0301e'/%3E%3Cpath d='M32 12c6 10 14 14 14 26a14 14 0 0 1-28 0c0-7 4-10 6-15 2 5 4 7 6 7-2-6 0-12 2-18z' fill='%23f5b638'/%3E%3C/svg%3E">
+</head>
+<body>
+<noscript>Cần bật JavaScript để dùng ứng dụng.</noscript>
+
+<!-- ============ CHỌN CHẾ ĐỘ ============ -->
+<section id="home" class="home" hidden>
+  <div class="home-in">
+    <div class="logo-big" aria-hidden="true"></div>
+    <h1>Hoả Vân · Hệ thống gọi món</h1>
+    <p class="mut">Mở trang này trên iPad đặt tại bàn, và trên máy tính của quầy thu ngân. Hai bên dùng chung dữ liệu và cập nhật ngay lập tức.</p>
+    <div class="modes">
+      <div class="mode">
+        <h2>iPad tại bàn</h2>
+        <p>Khách xem thực đơn 3D, gọi món, gọi nhân viên.</p>
+        <label>Số bàn <select id="homeTable"></select></label>
+        <button class="btn p big" data-act="goKiosk">Mở màn hình khách</button>
+      </div>
+      <div class="mode">
+        <h2>Quản lý & thu ngân</h2>
+        <p>Nhận đơn, tính tiền, khuyến mãi, giao diện mùa, thống kê doanh thu.</p>
+        <button class="btn g big" data-act="goAdmin">Mở trang quản lý</button>
+        <p class="mut sm">Mã PIN mặc định: 1234 (đổi trong Cài đặt).</p>
+      </div>
+    </div>
+    <p class="sync-line"><i class="dot" data-sync-dot></i><span data-sync-text>Đang kết nối máy chủ…</span></p>
+  </div>
+</section>
+
+<!-- ============ MÀN HÌNH KHÁCH (iPad) ============ -->
+<section id="kiosk" class="kiosk" hidden>
+  <div class="decor" id="decor" aria-hidden="true"><div class="d tl"></div><div class="d tr"></div><div class="d bl"></div><div class="d br"></div><canvas id="fx"></canvas></div>
+
+  <div id="welcome" class="welcome">
+    <div class="hero"><canvas id="heroCanvas" aria-label="Bàn lẩu Hoả Vân dựng 3D"></canvas><img id="heroImg" alt="" hidden></div>
+    <div class="welcome-in">
+      <p class="greet" id="wGreet"></p>
+      <h1 id="wName"></h1>
+      <p class="tag" id="wTag"></p>
+      <p class="about" id="wAbout"></p>
+      <ul class="info" id="wInfo"></ul>
+      <div class="wpromos" id="wPromos"></div>
+      <div class="wact"><button class="btn p xl" data-act="start">Bắt đầu gọi món</button><span class="tablebadge" id="wTable"></span></div>
+    </div>
+  </div>
+
+  <header class="kbar">
+    <button class="brand" data-act="welcome" aria-label="Về trang chào"><span class="logo" aria-hidden="true"></span><span id="kName"></span></button>
+    <span class="tablepill" id="kTable"></span>
+    <nav class="knav">
+      <button class="kbtn" data-act="callOpen">Gọi nhân viên</button>
+      <button class="kbtn" data-act="ordersOpen">Món đã gọi <b id="kOrdCount"></b></button>
+      <button class="kbtn cart" data-act="cartOpen"><span>Giỏ món</span><b id="kCartCount">0</b><em id="kCartSum"></em></button>
+    </nav>
+  </header>
+
+  <main class="kmain">
+    <nav class="rail" id="rail" aria-label="Danh mục"></nav>
+    <div class="kcontent">
+      <div class="pstrip" id="pstrip"></div>
+      <div class="kgrid" id="kgrid"></div>
+    </div>
+  </main>
+
+  <!-- chi tiết món + 3D -->
+  <div class="modal" id="mDish" role="dialog" aria-modal="true" aria-labelledby="dName">
+    <div class="dish">
+      <div class="stage">
+        <canvas id="viewer"></canvas>
+        <img id="dPhoto" alt="" hidden>
+        <div class="hint" id="dHint">Kéo để xoay 360° · Chụm hai ngón để phóng to</div>
+        <div class="vctl" id="vctl">
+          <button data-v="auto" class="on" aria-pressed="true">Tự xoay</button>
+          <button data-v="top">Nhìn từ trên</button>
+          <button data-v="side">Ngang tầm mắt</button>
+          <button data-v="in" aria-label="Phóng to">＋</button>
+          <button data-v="out" aria-label="Thu nhỏ">－</button>
+          <button data-v="photo" id="vPhotoBtn" hidden>Ảnh thật</button>
+        </div>
+      </div>
+      <div class="dinfo">
+        <button class="x" data-act="close" aria-label="Đóng">✕</button>
+        <p class="dcat" id="dCat"></p>
+        <h2 id="dName"></h2>
+        <div class="dtags" id="dTags"></div>
+        <p id="dDesc"></p>
+        <div class="dprice" id="dPrice"></div>
+        <label class="mut sm">Ghi chú cho bếp<input id="dNote" maxlength="80" placeholder="Ví dụ: ít cay, thái dày hơn"></label>
+        <div class="dqty"><button data-act="dMinus" aria-label="Bớt">−</button><span id="dQty">1</span><button data-act="dPlus" aria-label="Thêm">+</button></div>
+        <button class="btn p xl" data-act="dAdd" id="dAdd">Thêm vào giỏ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- giỏ món -->
+  <aside class="drawer" id="cartD" aria-label="Giỏ món">
+    <div class="dh"><h2>Giỏ món · <span id="cTable"></span></h2><button class="x" data-act="drawerClose" aria-label="Đóng">✕</button></div>
+    <div class="dl" id="cLines"></div>
+    <div class="df" id="cFoot"></div>
+  </aside>
+  <aside class="drawer" id="ordD" aria-label="Món đã gọi">
+    <div class="dh"><h2>Món đã gọi</h2><button class="x" data-act="drawerClose" aria-label="Đóng">✕</button></div>
+    <div class="dl" id="oLines"></div>
+    <div class="df" id="oFoot"></div>
+  </aside>
+  <div class="scrim" id="scrim" data-act="drawerClose"></div>
+
+  <div class="modal" id="mCall"><div class="sheet">
+    <h2>Bạn cần hỗ trợ gì?</h2>
+    <div class="callgrid">
+      <button data-call="staff"><b>Gọi nhân viên</b><span>Nhân viên tới bàn ngay</span></button>
+      <button data-call="broth"><b>Thêm nước lẩu</b><span>Châm thêm nước dùng</span></button>
+      <button data-call="tools"><b>Thêm chén đũa</b><span>Chén, đũa, muỗng, khăn</span></button>
+      <button data-call="bill"><b>Thanh toán</b><span>Mang hoá đơn ra bàn</span></button>
+    </div>
+    <button class="btn" data-act="close">Đóng</button>
+  </div></div>
+
+</section>
+
+<!-- ============ QUẢN LÝ ============ -->
+<section id="admin" class="admin" hidden>
+  <aside class="side">
+    <div class="sbrand"><span class="logo" aria-hidden="true"></span><div><b id="aName">Hoả Vân</b><span>Quản lý & thu ngân</span></div></div>
+    <nav class="snav" id="snav">
+      <button data-tab="pos">Thu ngân <b class="nb" id="nbPos"></b></button>
+      <button data-tab="kitchen">Đơn bếp & yêu cầu <b class="nb" id="nbKit"></b></button>
+      <button data-tab="dash">Thống kê</button>
+      <button data-tab="bills">Hoá đơn</button>
+      <button data-tab="promo">Khuyến mãi</button>
+      <button data-tab="theme">Giao diện mùa</button>
+      <button data-tab="menu">Thực đơn</button>
+      <button data-tab="settings">Nhà hàng & cài đặt</button>
+    </nav>
+    <div class="sfoot"><p class="sync-line"><i class="dot" data-sync-dot></i><span data-sync-text></span></p><button class="btn ghost" data-act="lock">Khoá & thoát</button></div>
+  </aside>
+  <main class="amain" id="amain">
+    <section data-pane="pos"></section>
+    <section data-pane="kitchen" hidden></section>
+    <section data-pane="dash" hidden></section>
+    <section data-pane="bills" hidden></section>
+    <section data-pane="promo" hidden></section>
+    <section data-pane="theme" hidden></section>
+    <section data-pane="menu" hidden></section>
+    <section data-pane="settings" hidden></section>
+  </main>
+</section>
+
+<div class="modal" id="mPin"><div class="sheet pinsheet">
+    <h2 id="pinTitle">Nhập mã PIN quản lý</h2>
+    <div class="pindots" id="pinDots"><i></i><i></i><i></i><i></i></div>
+    <div class="pinpad" id="pinPad"></div>
+    <p class="err" id="pinErr" role="alert"></p>
+    <button class="btn" data-act="close">Huỷ</button>
+  </div></div>
+<div class="modal" id="mA"><div class="sheet wide" id="mABody"></div></div>
+<div class="modal" id="mRc"><div class="sheet rcwrap"><div class="rc" id="rc"></div><div class="acts"><button class="btn p" data-act="print">In hoá đơn</button><button class="btn" data-act="close">Đóng</button></div></div></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="config.js"></script>
+<script src="lib/three.min.js"></script>
+<script src="lib/RoomEnvironment.js"></script>
+<script src="lib/RoundedBoxGeometry.js"></script>
+<script src="lib/OrbitControls.js"></script>
+<script src="lib/mqtt.min.js"></script>
+<script src="js/food3d.js"></script>
+<script src="js/data.js"></script>
+<script src="js/store.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
