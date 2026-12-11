@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css?v=4">
+<link rel="stylesheet" href="css/app.css?v=6">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23e0301e'/%3E%3Cpath d='M32 12c6 10 14 14 14 26a14 14 0 0 1-28 0c0-7 4-10 6-15 2 5 4 7 6 7-2-6 0-12 2-18z' fill='%23f5b638'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -83,6 +83,8 @@
         <canvas id="viewer"></canvas>
         <img id="dPhoto" alt="" hidden>
         <button class="v3d" id="v3dBtn" data-act="v3d" hidden>Xoay 360°</button>
+        <div class="spin" id="spin" hidden><div class="tt" id="tt"><div class="disc" id="disc"></div></div><img id="frames" alt="" hidden draggable="false"><span class="spinlbl" id="spinLbl"></span></div>
+        <div class="vmode" id="vmode" hidden><button data-vm="spin" class="on">Ảnh thật 360°</button><button data-vm="3d" id="vm3d">Mô hình 3D</button></div>
         <div class="hint" id="dHint">Kéo để xoay 360° · Chụm hai ngón để phóng to</div>
         <div class="vctl" id="vctl">
           <button data-v="auto" class="on" aria-pressed="true">Tự xoay</button>
@@ -178,9 +180,9 @@
 <script src="lib/OrbitControls.js"></script>
 <script src="lib/mqtt.min.js"></script>
 <script src="lib/qrcode.js"></script>
-<script src="js/food3d.js?v=4"></script>
-<script src="js/data.js?v=4"></script>
-<script src="js/store.js?v=4"></script>
-<script src="js/app.js?v=4"></script>
+<script src="js/food3d.js?v=6"></script>
+<script src="js/data.js?v=6"></script>
+<script src="js/store.js?v=6"></script>
+<script src="js/app.js?v=6"></script>
 </body>
 </html>

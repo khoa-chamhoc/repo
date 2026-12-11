@@ -53,3 +53,8 @@ Thông tin nhà hàng, địa chỉ, giá và số điện thoại là dữ li�
 - Khi thanh toán chọn **Chuyển khoản**: app tạo mã VietQR từ tài khoản Vietcombank của chủ quán, **tự điền số tiền và nội dung** “HOAVAN BAN x”. Quét bằng app ngân hàng bất kỳ.
 - Khách trên iPad: Món đã gọi → **Chuyển khoản bằng mã QR**.
 - Đổi tài khoản: Admin → Nhà hàng & cài đặt → Chuyển khoản (VietQR).
+
+## Xoay 360° bằng ảnh thật
+- Bấm vào món → **Xoay 360°**. Mặc định: ảnh chụp thật của món đặt trên đĩa, xoay như bàn xoay (kéo tay để xoay). Nút **Mô hình 3D** vẫn còn.
+- **360° thật 100%**: Admin → Thực đơn → Sửa món → *Ảnh 360° thật* → chọn **1 video ngắn quay vòng quanh món** (app tự tách 24 khung hình) hoặc 12–36 ảnh chụp đều tay quanh món. iPad sẽ xoay bằng chính các ảnh đó, giống web xem xe.
+- Mẹo quay: đặt món giữa bàn, cầm điện thoại cùng độ cao, đi một vòng tròn đều trong 8–10 giây, không zoom.

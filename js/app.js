@@ -333,18 +333,49 @@ function openDish(id) {
   const sid = !(m.photo && media(m.photo)) && stockId(m);
   if (sid) dp.srcset = D.photoURL(sid, 1200, 900) + ' 1x, ' + D.photoURL(sid, 2000, 1500) + ' 2x'; else dp.removeAttribute('srcset');
   dp.src = photo || thumbFor(m) || PH;
-  set3D(false); $('#v3dBtn').hidden = !has3d; if (viewer) viewer.setAuto(false);
+  dHas3d = has3d; setMode('photo'); $('#v3dBtn').hidden = false; $('#vm3d').hidden = !has3d;
   show('#mDish');
 }
-function set3D(on) {
-  const m = dItem; $('#mDish').classList.toggle('is3d', on);
-  $('#dPhoto').hidden = on; $('#viewer').hidden = !on; $('#vctl').style.display = on ? '' : 'none'; $('#dHint').hidden = !on;
-  $('#v3dBtn').textContent = on ? 'Xem ảnh thật' : 'Xoay 360°';
-  if (on && m) {
+let dMode = 'photo', dHas3d = false;
+const Spin = { raf: 0, a: 0, auto: true, fr: null, idx: -1, last: 0, hold: 0, dx: null };
+function setMode(md) {
+  const m = dItem; dMode = md; $('#mDish').classList.toggle('is3d', md !== 'photo');
+  $('#dPhoto').hidden = md !== 'photo'; $('#spin').hidden = md !== 'spin'; $('#viewer').hidden = md !== '3d';
+  $('#vctl').style.display = md === '3d' ? '' : 'none'; $('#dHint').hidden = md === 'photo'; $('#vmode').hidden = md === 'photo';
+  $$('#vmode [data-vm]').forEach(b => b.classList.toggle('on', b.dataset.vm === md));
+  $('#v3dBtn').textContent = md === 'photo' ? 'Xoay 360°' : 'Xem ảnh';
+  if (md === 'spin' && m) spinStart(m); else cancelAnimationFrame(Spin.raf);
+  if (md === '3d' && m) {
     requestAnimationFrame(() => { try { if (!viewer) viewer = F.Viewer($('#viewer')); viewer.load(m.model || m.id); viewer.setAuto(true); $$('#vctl [data-v=auto]').forEach(b => { b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); }); } catch (e) { console.warn(e); } });
-    const h = $('#dHint'); h.style.opacity = 1; clearTimeout(h.t); h.t = setTimeout(() => h.style.opacity = 0, 3500);
   } else if (viewer) viewer.setAuto(false);
+  if (md !== 'photo') { const h = $('#dHint'); h.textContent = md === 'spin' ? 'Kéo sang trái/phải để xoay món' : 'Kéo để xoay 360° · Chụm hai ngón để phóng to'; h.style.opacity = 1; clearTimeout(h.t); h.t = setTimeout(() => h.style.opacity = 0, 3000); }
 }
+function set3D(on) { setMode(on ? 'spin' : 'photo'); }
+/* Xoay 360° bằng ảnh thật: bộ ảnh chụp vòng quanh món (nếu admin đã tải) hoặc đĩa ảnh thật xoay trên bàn xoay */
+function spinStart(m) {
+  cancelAnimationFrame(Spin.raf);
+  const fr = (m.spin || []).map(media).filter(Boolean);
+  Spin.fr = fr.length >= 4 ? fr : null; Spin.a = 0; Spin.auto = true; Spin.idx = -1; Spin.last = performance.now();
+  const fi = $('#frames');
+  if (Spin.fr) { fi.hidden = false; $('#tt').hidden = true; Spin.fr.forEach(u => { const i = new Image(); i.src = u; }); $('#spinLbl').textContent = 'Ảnh chụp thật · ' + Spin.fr.length + ' góc'; }
+  else { fi.hidden = true; $('#tt').hidden = false; $('#disc').style.backgroundImage = 'url("' + (photoSrc(m, 1100, 1100) || thumbFor(m) || PH).replace(/"/g, '%22') + '")'; $('#spinLbl').textContent = 'Ảnh chụp thật trên bàn xoay'; }
+  const loop = now => {
+    if (dMode !== 'spin' || !$('#mDish').classList.contains('on')) return;
+    const dt = Math.min(0.05, (now - Spin.last) / 1000); Spin.last = now;
+    if (Spin.auto && now > Spin.hold) Spin.a += dt * (Spin.fr ? 40 : 22);
+    if (Spin.fr) { const n = Spin.fr.length, k = Math.floor((((Spin.a % 360) + 360) % 360) / 360 * n) % n; if (k !== Spin.idx) { Spin.idx = k; fi.src = Spin.fr[k]; } }
+    else $('#disc').style.transform = 'rotateX(56deg) rotateZ(' + Spin.a.toFixed(2) + 'deg)';
+    Spin.raf = requestAnimationFrame(loop);
+  };
+  Spin.raf = requestAnimationFrame(loop);
+}
+(function spinDrag() {
+  const el = $('#spin'); if (!el) return;
+  el.addEventListener('pointerdown', e => { Spin.dx = e.clientX; Spin.hold = Infinity; el.setPointerCapture(e.pointerId); el.classList.add('grab'); });
+  el.addEventListener('pointermove', e => { if (Spin.dx == null) return; Spin.a -= (e.clientX - Spin.dx) * (Spin.fr ? 0.6 : 0.45); Spin.dx = e.clientX; });
+  const up = () => { if (Spin.dx == null) return; Spin.dx = null; Spin.hold = performance.now() + 2500; el.classList.remove('grab'); };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+})();
 function viewCtl(v, b) {
   if (!viewer) return;
   if (v === 'auto') { const on = !b.classList.contains('on'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); viewer.setAuto(on); }
@@ -634,18 +665,41 @@ function mEdit(id) {
   <label>Giá vốn (đ)<input name="cost" type="number" min="0" step="1000" required value="${+m.cost}"></label>
   <div class="full"><b class="sm">Nhãn</b><div class="days">${Object.entries(TAGS).map(([k, v]) => `<label><input type="checkbox" name="tag" value="${k}" ${(m.tags || []).includes(k) ? 'checked' : ''}>${v}</label>`).join('')}</div></div>
   <div class="full"><b class="sm">Ảnh chụp thật (tuỳ chọn, sẽ thay ảnh 3D trên thẻ món; 3D vẫn xem được)</b><div class="upl"><img id="mImg" src="${esc((photo && media(photo)) || thumbFor(m) || PH)}" alt=""><div class="row"><label class="btn" style="display:inline-flex">Chọn ảnh…<input type="file" accept="image/*" id="mFile" hidden></label><button type="button" class="lk r" id="mNoPhoto">Bỏ ảnh thật</button></div></div></div>
+  <div class="full"><b class="sm">Ảnh 360° thật: quay 1 video ngắn đi vòng quanh món (hoặc chụp 12–36 ảnh đều tay quanh món)</b><div class="row" style="margin-top:6px"><label class="btn" style="display:inline-flex">Chọn video hoặc nhiều ảnh…<input type="file" accept="video/*,image/*" multiple id="mSpin" hidden></label><span class="mut sm" id="mSpinN">${(m.spin || []).length ? m.spin.length + ' góc chụp' : 'Chưa có (đang dùng ảnh thật trên bàn xoay)'}</span><button type="button" class="lk r" id="mNoSpin">Xoá bộ 360°</button></div></div>
   <p class="err full" id="mErr"></p>
   <div class="row full" style="justify-content:space-between">${id && !D.MENU.find(x => x.id === id) ? `<button type="button" class="lk r" data-act="mDel" data-id="${esc(id)}">Xoá món</button>` : '<span></span>'}<div class="row"><button type="button" class="btn" data-act="close">Huỷ</button><button class="btn p">Lưu món</button></div></div></form>`;
   const f = $('#mF');
   $('#mFile').onchange = async e => { const file = e.target.files[0]; if (!file) return; try { const url = await shrink(file, 720); const mid = S.newId('img'); S.set('media', mid, { data: url }); photo = mid; $('#mImg').src = url; } catch (x) { $('#mErr').textContent = 'Không đọc được ảnh này.'; } };
+  let spin = (m.spin || []).slice();
+  $('#mSpin').onchange = async e => {
+    const files = Array.from(e.target.files || []); if (!files.length) return; const st = $('#mSpinN'); st.textContent = 'Đang xử lý…';
+    try {
+      let urls = [];
+      const vid = files.find(x => /^video\//.test(x.type));
+      if (vid) urls = await videoFrames(vid, 24, st);
+      else { const imgs = files.filter(x => /^image\//.test(x.type)).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })).slice(0, 36); for (let i = 0; i < imgs.length; i++) { st.textContent = 'Đang nén ảnh ' + (i + 1) + '/' + imgs.length; urls.push(await shrink(imgs[i], 640)); } }
+      if (urls.length < 4) { st.textContent = 'Cần ít nhất 4 góc chụp.'; return; }
+      spin = urls.map(u => { const mid = S.newId('img'); S.set('media', mid, { data: u }); return mid; });
+      st.textContent = spin.length + ' góc chụp · bấm Lưu món';
+    } catch (x) { st.textContent = 'Không đọc được tệp này.'; }
+  };
+  $('#mNoSpin').onclick = () => { spin = []; $('#mSpinN').textContent = 'Đã xoá · bấm Lưu món'; };
   $('#mNoPhoto').onclick = () => { photo = ''; $('#mImg').src = thumbFor(Object.assign({}, m, { photo: '', model: f.model.value })) || PH; };
   f.onsubmit = e => {
     e.preventDefault(); const price = +f.price.value, cost = +f.cost.value;
     if (cost > price) { $('#mErr').textContent = 'Giá vốn đang cao hơn giá bán. Kiểm tra lại.'; return; }
-    S.set('menu', m.id || S.newId('m'), Object.assign({}, m, { name: f.name.value.trim(), desc: f.desc.value.trim(), cat: f.cat.value, model: f.model.value, price, cost, tags: $$('input[name=tag]:checked', f).map(x => x.value), photo, on: m.on !== false, id: undefined }));
+    S.set('menu', m.id || S.newId('m'), Object.assign({}, m, { name: f.name.value.trim(), desc: f.desc.value.trim(), cat: f.cat.value, model: f.model.value, price, cost, tags: $$('input[name=tag]:checked', f).map(x => x.value), photo, spin, on: m.on !== false, id: undefined }));
     hide('#mA'); toast('Đã lưu món. iPad đã cập nhật.'); renderPane(true);
   };
   show('#mA');
+}
+async function videoFrames(file, n, st) {
+  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = URL.createObjectURL(file);
+  await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = no; });
+  const d = v.duration, s = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas');
+  c.width = Math.round(v.videoWidth * s); c.height = Math.round(v.videoHeight * s); const g = c.getContext('2d'), out = [];
+  for (let i = 0; i < n; i++) { v.currentTime = Math.min(d - 0.05, d * i / n); await new Promise(ok => { v.onseeked = ok; }); g.drawImage(v, 0, 0, c.width, c.height); out.push(c.toDataURL('image/jpeg', 0.74)); if (st) st.textContent = 'Đang tách khung hình ' + (i + 1) + '/' + n; }
+  URL.revokeObjectURL(v.src); return out;
 }
 function shrink(file, max) {
   return new Promise((ok, no) => { const r = new FileReader(); r.onerror = no; r.onload = () => { const im = new Image(); im.onerror = no; im.onload = () => { const s = Math.min(1, max / Math.max(im.width, im.height)); const c = document.createElement('canvas'); c.width = Math.round(im.width * s); c.height = Math.round(im.height * s); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', 0.78)); }; im.src = r.result; }; r.readAsDataURL(file); });
@@ -747,13 +801,13 @@ const ACT = {
   mDel: b => { S.del('menu', b.dataset.id); hide('#mA'); renderPane(true); },
   heroDel: () => { saveCfg({ hero: '' }); renderPane(true); },
   sample: makeSample,
-  v3d: () => set3D(!$('#mDish').classList.contains('is3d')),
+  v3d: () => setMode(dMode === 'photo' ? 'spin' : 'photo'),
   kQR: () => { const c = calc(mergeLines(openOrders(table))); closeDrawers(); $('#mABody').innerHTML = `<div class="sent"><h2>Chuyển khoản · ${esc(tName(table))}</h2>${bankBox(c.total, 'HOAVAN ' + tName(table))}<p class="mut sm" style="margin:0">Số tiền dự kiến, đã gồm ưu đãi và VAT. Thu ngân sẽ xác nhận khi nhận được tiền.</p><div class="row" style="justify-content:center"><button class="btn big" data-act="close">Đóng</button><button class="btn p big" data-call="bill">Báo thu ngân đã chuyển</button></div></div>`; $('#mABody').parentElement.classList.add('kiosk-sheet'); show('#mA'); },
   sampleDel: () => confirmModal('Xoá dữ liệu mẫu?', 'Chỉ xoá các hoá đơn được đánh dấu mẫu. Hoá đơn thật giữ nguyên.', 'Xoá dữ liệu mẫu', () => { bills().filter(b => b.sample).forEach(b => S.del('bills', b.id)); toast('Đã xoá dữ liệu mẫu.'); }),
 };
 document.addEventListener('click', e => {
   if (e.target.classList.contains('modal')) { if (e.target.id === 'mPin') ACT.close(e.target.firstElementChild); else e.target.classList.remove('on'); return; }
-  const b = e.target.closest('[data-act],[data-kcat],[data-open],[data-add],[data-cq],[data-call],[data-v],[data-pin],[data-tab],[data-range],[data-brange],[data-theme],[data-qa],[data-pm],[data-given]'); if (!b) return;
+  const b = e.target.closest('[data-act],[data-kcat],[data-open],[data-add],[data-cq],[data-call],[data-v],[data-vm],[data-pin],[data-tab],[data-range],[data-brange],[data-theme],[data-qa],[data-pm],[data-given]'); if (!b) return;
   const d = b.dataset;
   if (d.act && ACT[d.act]) ACT[d.act](b);
   else if (d.kcat) { kCat = d.kcat; $$('#rail button').forEach(x => x.classList.toggle('on', x.dataset.kcat === kCat)); const s = $('#sec-' + kCat); if (s) s.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }
@@ -762,6 +816,7 @@ document.addEventListener('click', e => {
   else if (d.cq != null) { const l = cart[+d.cq]; if (l) { l.qty += +d.d; if (l.qty <= 0) cart.splice(+d.cq, 1); saveCart(); renderCartBadge(); renderCart(); renderKiosk(); } }
   else if (d.call) call(d.call);
   else if (d.v) viewCtl(d.v, b);
+  else if (d.vm) setMode(d.vm);
   else if (d.pin != null) pinKey(d.pin);
   else if (d.tab) setTab(d.tab);
   else if (d.range) { dashRange = d.range; renderPane(true); }
