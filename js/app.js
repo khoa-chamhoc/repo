@@ -105,7 +105,39 @@ function pump() {
   }, 40);
 }
 const PH = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 3"><rect width="4" height="3" fill="#2a1712"/></svg>');
-const img = (it, cls) => { const src = thumbFor(it); return `<img ${cls ? `class="${cls}"` : ''} src="${esc(src || PH)}" data-th="${it.photo && media(it.photo) ? '' : esc(it.model || it.id)}" alt="${esc(it.name)}" loading="lazy">`; };
+const stockId = it => { const p = D.PHOTOS[it.model || it.id] || D.PHOTOS[it.id]; return p ? p[0] : ''; };
+const photoSrc = (it, w, h) => { const up = it.photo && media(it.photo); if (up) return up; const sid = stockId(it); return sid ? D.photoURL(sid, w, h) : ''; };
+function img(it, cls, w) {
+  w = w || 520; const h = Math.round(w * 0.75), c = cls ? `class="${cls}"` : '', key = esc(it.model || it.id);
+  const up = it.photo && media(it.photo); if (up) return `<img ${c} src="${esc(up)}" alt="${esc(it.name)}" loading="lazy" decoding="async">`;
+  const sid = stockId(it);
+  if (sid) return `<img ${c} src="${D.photoURL(sid, w, h)}" srcset="${D.photoURL(sid, w, h)} 1x, ${D.photoURL(sid, w * 2, h * 2)} 2x" data-fb="${key}" alt="${esc(it.name)}" loading="lazy" decoding="async" onload="this.classList.add('ld')" onerror="HV_fb(this)">`;
+  const src = thumbFor(it); return `<img ${c} src="${esc(src || PH)}" data-th="${key}" alt="${esc(it.name)}" loading="lazy">`;
+}
+window.HV_fb = el => { el.onerror = null; el.removeAttribute('srcset'); const k = el.dataset.fb; el.dataset.th = k; el.src = thumbFor({ id: k, model: k }) || PH; };
+/* VietQR động: thêm số tiền (54) + nội dung (62/08), tính lại CRC (63) */
+function crc16(str) { let c = 0xFFFF; for (let i = 0; i < str.length; i++) { c ^= str.charCodeAt(i) << 8; for (let j = 0; j < 8; j++) c = (c & 0x8000) ? ((c << 1) ^ 0x1021) & 0xFFFF : (c << 1) & 0xFFFF; } return c.toString(16).toUpperCase().padStart(4, '0'); }
+function tlv(s) { const o = {}; let i = 0; while (i + 4 <= s.length) { const t = s.substr(i, 2), n = +s.substr(i + 2, 2); o[t] = s.substr(i + 4, n); i += 4 + n; } return o; }
+const enc = (t, v) => t + String(v.length).padStart(2, '0') + v;
+function vietQR(amount, note) {
+  const base = cfg().bankQR; if (!base) return '';
+  const o = tlv(base); delete o['63']; o['01'] = amount > 0 ? '12' : '11';
+  if (amount > 0) o['54'] = String(Math.round(amount)); else delete o['54'];
+  const nt = String(note || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^A-Za-z0-9 ]/g, '').toUpperCase().slice(0, 25);
+  if (nt) o['62'] = enc('08', nt); else delete o['62'];
+  const body = Object.keys(o).sort().map(k => enc(k, o[k])).join('') + '6304';
+  return body + crc16(body);
+}
+function qrSVG(payload) {
+  if (!payload || !window.qrcode) return '<div class="note">Chưa cài mã QR ngân hàng.</div>';
+  const q = window.qrcode(0, 'M'); q.addData(payload); q.make(); const n = q.getModuleCount(); let d = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`;
+  return `<svg class="qr" viewBox="-4 -4 ${n + 8} ${n + 8}" shape-rendering="crispEdges" role="img" aria-label="Mã QR chuyển khoản"><rect x="-4" y="-4" width="${n + 8}" height="${n + 8}" fill="#fff"/><path d="${d}" fill="#0b1f17"/></svg>`;
+}
+function bankBox(amount, note) {
+  const c = cfg();
+  return `<div class="bankqr"><div class="bqh"><span class="vcb">${esc(c.bankName || 'Ngân hàng')}</span><span class="napas">VietQR · Napas 247</span></div>${qrSVG(vietQR(amount, note))}<div class="bqi"><b>${esc(c.bankHolder || '')}</b><span>${esc(c.bankAcc || '')}</span>${amount > 0 ? `<strong>${fmt(amount)}</strong>` : ''}<small>Nội dung: ${esc(String(note || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toUpperCase())}</small></div><p class="mut sm" style="margin:0;text-align:center">Mở app ngân hàng bất kỳ, quét mã: số tiền và nội dung được điền sẵn.</p></div>`;
+}
 
 /* ================= Định tuyến ================= */
 let route = '';
@@ -163,14 +195,14 @@ function applyTheme(key, root) {
 function startFx() {
   cancelAnimationFrame(fxRaf); const cv = $('#fx'); if (!cv) return; const g = cv.getContext('2d');
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { g.clearRect(0, 0, cv.width, cv.height); return; }
-  const N = { snow: 70, petal: 34, star: 50, leaf: 26, ember: 36 }[fxKind] || 30;
+  const N = { snow: 36, petal: 18, star: 28, leaf: 14, ember: 20 }[fxKind] || 18;
   const R = () => Math.random();
   fxParts = Array.from({ length: N }, () => ({ x: R(), y: R(), s: 0.5 + R(), v: 0.3 + R() * 0.7, a: R() * 6.28, w: R() * 2 - 1 }));
   let last = performance.now();
   const loop = (now) => {
-    if (route !== 'kiosk' || document.hidden) { fxRaf = requestAnimationFrame(loop); last = now; return; }
+    if (route !== 'kiosk' || document.hidden || $('#mDish.on')) { fxRaf = requestAnimationFrame(loop); last = now; return; }
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    const W = cv.clientWidth, H = cv.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
+    const W = cv.clientWidth, H = cv.clientHeight, dpr = Math.min(1.5, devicePixelRatio || 1);
     if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
     fxParts.forEach(p => {
@@ -206,9 +238,10 @@ function showWelcome(on) {
   $('#welcome').hidden = !on; $('#kiosk').classList.toggle('inmenu', !on);
   const c = cfg(), hero = media(c.hero);
   if (on) {
-    $('#heroImg').hidden = !hero; if (hero) $('#heroImg').src = hero;
-    $('#heroCanvas').hidden = !!hero;
-    if (!hero && can3D && !spread) { try { spread = F.Spread($('#heroCanvas'), D.THEMES[themeKey()].vars['--kbg']); } catch (e) { console.warn(e); } }
+    const hi = $('#heroImg'), hs = hero || D.photoURL(D.HERO[0][0], 1600, 1000);
+    if (hi.getAttribute('src') !== hs) { hi.classList.remove('ld'); hi.onload = () => hi.classList.add('ld'); hi.src = hs; if (!hero) hi.srcset = D.photoURL(D.HERO[0][0], 1600, 1000) + ' 1x, ' + D.photoURL(D.HERO[0][0], 2600, 1625) + ' 2x'; else hi.removeAttribute('srcset'); }
+    hi.hidden = false; $('#heroCanvas').hidden = true;
+    $('#wGal').innerHTML = ['uyenuong', 'wagyu', 'tom'].map(k => { const m = item(k); return m ? `<button data-open="${k}" data-go="1">${img(m, '', 360)}<span>${esc(m.name)}</span></button>` : ''; }).join('');
   } else if (spread) { spread.destroy(); spread = null; }
 }
 function renderKiosk() {
@@ -217,6 +250,8 @@ function renderKiosk() {
   $('#wGreet').textContent = th.greet; $('#wName').textContent = c.name; $('#wTag').textContent = c.tagline; $('#wAbout').textContent = c.about;
   $('#wTable').textContent = tName(table);
   $('#wInfo').innerHTML = [['Địa chỉ', c.address], ['Giờ mở cửa', c.hours], ['Điện thoại', c.phone], ['Wi‑Fi', c.wifi]].filter(r => r[1]).map(([k, v]) => `<li><span>${k}</span><span>${esc(v)}</span></li>`).join('');
+  const heroS = media(c.hero) || D.photoURL(D.HERO[0][0], 900, 520), heroS2 = media(c.hero) ? '' : D.photoURL(D.HERO[0][0], 1800, 1040) + ' 2x';
+  $('#kInfo').innerHTML = `<div class="kiimg"><img src="${esc(heroS)}" ${heroS2 ? `srcset="${esc(heroS)} 1x, ${esc(heroS2)}"` : ''} alt="${esc(c.name)}" decoding="async" onload="this.classList.add('ld')"></div><div class="kitx"><p class="kig">${esc(th.greet)}</p><h2>${esc(c.name)}</h2><p class="kit">${esc(c.tagline || '')}</p><p class="kia">${esc(c.about || '')}</p><ul>${[['📍', c.address], ['🕘', c.hours], ['📞', c.phone], ['📶', c.wifi]].filter(r => r[1]).map(([k, v]) => `<li><span aria-hidden="true">${k}</span>${esc(v)}</li>`).join('')}</ul></div><span class="kitb">${esc(tName(table))}</span>`;
   const act = promos().filter(p => promoActive(p, now));
   $('#wPromos').innerHTML = act.map(p => `<div class="wpromo"><b>${esc(p.name)} · ${promoValue(p)}</b><span>${esc(p.desc || promoScope(p))}</span></div>`).join('');
   $('#pstrip').innerHTML = act.map(p => `<span class="pchip"><b>${esc(p.name)}</b> · ${esc(p.desc || promoScope(p))}</span>`).join('');
@@ -231,7 +266,7 @@ function renderKiosk() {
 function card(m, now) {
   const pr = priceOf(m, now), off = m.on === false, q = cart.filter(l => l.id === m.id).reduce((a, l) => a + l.qty, 0);
   const pct = pr.price < pr.orig ? Math.round((1 - pr.price / pr.orig) * 100) : 0;
-  return `<article class="dcard${off ? ' off' : ''}"><button class="dimg" data-open="${esc(m.id)}" aria-label="Xem ${esc(m.name)} dạng 3D">${img(m)}${can3D && F.DISHES[m.model || m.id] ? '<span class="b3d">Xoay 3D</span>' : ''}${pct ? `<span class="bdisc">−${pct}%</span>` : ''}${q ? `<span class="bq">${q}</span>` : ''}</button>
+  return `<article class="dcard${off ? ' off' : ''}"><button class="dimg" data-open="${esc(m.id)}" aria-label="Xem ${esc(m.name)}">${img(m, '', 560)}${can3D && F.DISHES[m.model || m.id] ? '<span class="b3d">360°</span>' : ''}${pct ? `<span class="bdisc">−${pct}%</span>` : ''}${q ? `<span class="bq">${q}</span>` : ''}</button>
   <div class="dbody"><h4>${esc(m.name)}</h4><div>${(m.tags || []).map(tagHTML).join('')}</div><p>${esc(m.desc)}</p><div class="drow"><span class="price">${off ? 'Tạm hết' : fmt(pr.price)}${pr.price < pr.orig && !off ? `<s>${fmt(pr.orig)}</s>` : ''}</span>${off ? '' : `<button class="addq" data-add="${esc(m.id)}" aria-label="Thêm ${esc(m.name)}">+</button>`}</div></div></article>`;
 }
 const TAGS = { best: 'Bán chạy', spicy: 'Cay', premium: 'Cao cấp', veg: 'Chay được' };
@@ -254,7 +289,7 @@ function renderCartBadge() {
 }
 function renderCart() {
   const ls = cartLines();
-  $('#cLines').innerHTML = ls.length ? ls.map((l, i) => `<div class="cl">${img(l._m)}<div><b>${esc(l.name)}</b><small>${fmt(l.price)}${l.price < l.orig ? ' <s>' + fmt(l.orig) + '</s>' : ''}${l.note ? ' · ' + esc(l.note) : ''}</small></div><div class="q"><button data-cq="${i}" data-d="-1" aria-label="Bớt">−</button><span>${l.qty}</span><button data-cq="${i}" data-d="1" aria-label="Thêm">+</button></div></div>`).join('') : '<div class="empty">Giỏ đang trống.<br>Chạm vào món để xem 3D và thêm vào giỏ.</div>';
+  $('#cLines').innerHTML = ls.length ? ls.map((l, i) => `<div class="cl">${img(l._m, '', 160)}<div><b>${esc(l.name)}</b><small>${fmt(l.price)}${l.price < l.orig ? ' <s>' + fmt(l.orig) + '</s>' : ''}${l.note ? ' · ' + esc(l.note) : ''}</small></div><div class="q"><button data-cq="${i}" data-d="-1" aria-label="Bớt">−</button><span>${l.qty}</span><button data-cq="${i}" data-d="1" aria-label="Thêm">+</button></div></div>`).join('') : '<div class="empty">Giỏ đang trống.<br>Chạm vào món để xem 3D và thêm vào giỏ.</div>';
   const c = calc(ls);
   $('#cFoot').innerHTML = ls.length ? `${c.itemDisc ? `<div class="sum g"><span>Đã giảm theo khuyến mãi</span><span>−${fmt(c.itemDisc)}</span></div>` : ''}<div class="sum t"><span>Tạm tính</span><span>${fmt(c.sub)}</span></div><p class="mut sm" style="margin:0">Ưu đãi hoá đơn và VAT ${c.vatPct}% được tính khi thanh toán.</p><button class="btn p xl" data-act="sendOrder">Gửi bếp ${ls.reduce((a, l) => a + l.qty, 0)} món</button>` : '';
 }
@@ -266,7 +301,7 @@ function renderOrders() {
   const op = openOrders(table);
   $('#oLines').innerHTML = op.length ? op.map(o => `<div class="oblock"><header><span>Lượt gọi lúc ${hm(o.t)}</span><span class="ost ${o.status}">${ST[o.status] || o.status}</span></header>${o.items.map(l => `<div class="oline"><span>${l.qty} × ${esc(l.name)}${l.note ? ' <small class="mut">(' + esc(l.note) + ')</small>' : ''}</span><span>${fmt(l.price * l.qty)}</span></div>`).join('')}</div>`).join('') : '<div class="empty">Bàn chưa gọi món nào.</div>';
   const c = calc(mergeLines(op));
-  $('#oFoot').innerHTML = op.length ? `<div class="sum"><span>Tạm tính</span><span>${fmt(c.sub)}</span></div>${c.promo ? `<div class="sum g"><span>${esc(c.promo.name)}</span><span>−${fmt(c.billDisc)}</span></div>` : ''}<div class="sum"><span>VAT ${c.vatPct}%</span><span>${fmt(c.vat)}</span></div><div class="sum t"><span>Dự kiến</span><span>${fmt(c.total)}</span></div><button class="btn p xl" data-call="bill">Yêu cầu thanh toán</button>` : '';
+  $('#oFoot').innerHTML = op.length ? `<div class="sum"><span>Tạm tính</span><span>${fmt(c.sub)}</span></div>${c.promo ? `<div class="sum g"><span>${esc(c.promo.name)}</span><span>−${fmt(c.billDisc)}</span></div>` : ''}<div class="sum"><span>VAT ${c.vatPct}%</span><span>${fmt(c.vat)}</span></div><div class="sum t"><span>Dự kiến</span><span>${fmt(c.total)}</span></div>${cfg().bankQR ? `<button class="btn xl qrbtn" data-act="kQR">Chuyển khoản bằng mã QR</button>` : ''}<button class="btn p xl" data-call="bill">Yêu cầu thanh toán</button>` : '';
 }
 function openDrawer(id) { $$('.drawer').forEach(d => d.classList.toggle('on', d.id === id)); $('#scrim').classList.add('on'); if (id === 'cartD') renderCart(); else renderOrders(); }
 function closeDrawers() { $$('.drawer').forEach(d => d.classList.remove('on')); $('#scrim').classList.remove('on'); }
@@ -282,7 +317,7 @@ function sendOrder() {
 function call(type) {
   const ex = openCalls().find(c => String(c.table) === String(table) && c.type === type);
   if (!ex) S.set('calls', S.newId('c'), { table: String(table), type, t: Date.now(), done: false });
-  hide('#mCall'); closeDrawers(); toast(type === 'bill' ? 'Đã báo thu ngân. Nhân viên sẽ mang hoá đơn tới bàn.' : 'Đã báo nhân viên: ' + CALLS[type] + '.', 4200);
+  hide('#mCall'); hide('#mA'); closeDrawers(); toast(type === 'bill' ? 'Đã báo thu ngân. Nhân viên sẽ mang hoá đơn tới bàn.' : 'Đã báo nhân viên: ' + CALLS[type] + '.', 4200);
 }
 /* chi tiết món + 3D */
 function openDish(id) {
@@ -293,23 +328,29 @@ function openDish(id) {
   $('#dPrice').innerHTML = `${fmt(pr.price)}${pr.price < pr.orig ? `<s>${fmt(pr.orig)}</s><small>${esc(pr.promo.name)}</small>` : ''}`;
   $('#dNote').value = ''; $('#dQty').textContent = '1';
   $('#dAdd').disabled = m.on === false; $('#dAdd').textContent = m.on === false ? 'Món tạm hết' : 'Thêm vào giỏ · ' + fmt(pr.price);
-  const photo = m.photo && media(m.photo), has3d = can3D && F.DISHES[m.model || m.id];
-  $('#dPhoto').hidden = true; if (photo) $('#dPhoto').src = photo;
-  $('#vPhotoBtn').hidden = !(photo && has3d); $('#vPhotoBtn').classList.remove('on');
-  $('#vctl').style.display = has3d ? '' : 'none'; $('#dHint').hidden = !has3d;
+  const photo = photoSrc(m, 1200, 900), has3d = can3D && F.DISHES[m.model || m.id];
+  const dp = $('#dPhoto'); dp.classList.remove('ld'); dp.onload = () => dp.classList.add('ld'); dp.onerror = () => { dp.onerror = null; dp.removeAttribute('srcset'); dp.src = thumbFor(m) || PH; };
+  const sid = !(m.photo && media(m.photo)) && stockId(m);
+  if (sid) dp.srcset = D.photoURL(sid, 1200, 900) + ' 1x, ' + D.photoURL(sid, 2000, 1500) + ' 2x'; else dp.removeAttribute('srcset');
+  dp.src = photo || thumbFor(m) || PH;
+  set3D(false); $('#v3dBtn').hidden = !has3d; if (viewer) viewer.setAuto(false);
   show('#mDish');
-  if (has3d) {
-    $('#viewer').hidden = false;
+}
+function set3D(on) {
+  const m = dItem; $('#mDish').classList.toggle('is3d', on);
+  $('#dPhoto').hidden = on; $('#viewer').hidden = !on; $('#vctl').style.display = on ? '' : 'none'; $('#dHint').hidden = !on;
+  $('#v3dBtn').textContent = on ? 'Xem ảnh thật' : 'Xoay 360°';
+  if (on && m) {
     requestAnimationFrame(() => { try { if (!viewer) viewer = F.Viewer($('#viewer')); viewer.load(m.model || m.id); viewer.setAuto(true); $$('#vctl [data-v=auto]').forEach(b => { b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); }); } catch (e) { console.warn(e); } });
     const h = $('#dHint'); h.style.opacity = 1; clearTimeout(h.t); h.t = setTimeout(() => h.style.opacity = 0, 3500);
-  } else { $('#viewer').hidden = true; $('#dPhoto').hidden = false; $('#dPhoto').src = photo || thumbFor(m) || PH; }
+  } else if (viewer) viewer.setAuto(false);
 }
 function viewCtl(v, b) {
   if (!viewer) return;
   if (v === 'auto') { const on = !b.classList.contains('on'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); viewer.setAuto(on); }
   else if (v === 'top' || v === 'side') viewer.view(v);
   else if (v === 'in') viewer.zoom(0.8); else if (v === 'out') viewer.zoom(1.25);
-  else if (v === 'photo') { const on = !b.classList.contains('on'); b.classList.toggle('on', on); $('#dPhoto').hidden = !on; }
+
 }
 function resetIdle() {
   clearTimeout(idleT);
@@ -412,11 +453,11 @@ function payOpen() {
   pay = { t: selT, promo: 'auto', extra: 0, method: 'cash', given: 0 }; renderPay(); show('#mA');
 }
 function payCalc() { return calc(mergeLines(openOrders(pay.t)), { promo: pay.promo, extra: pay.extra }); }
-function qrSVG(str) { let h = 7; for (const ch of str) h = (h * 31 + ch.charCodeAt(0)) >>> 0; h |= 1; const n = 29; let r = ''; const rnd = () => { h ^= h << 13; h >>>= 0; h ^= h >>> 17; h ^= h << 5; h >>>= 0; return h / 4294967296; }; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { if ((x < 8 && y < 8) || (x > n - 9 && y < 8) || (x < 8 && y > n - 9)) continue; if (rnd() > 0.5) r += `<rect x="${x}" y="${y}" width="1" height="1"/>`; } const f = (x, y) => `<rect x="${x}" y="${y}" width="7" height="7"/><rect x="${x + 1}" y="${y + 1}" width="5" height="5" fill="#fff"/><rect x="${x + 2}" y="${y + 2}" width="3" height="3"/>`; return `<svg class="qr" viewBox="-2 -2 ${n + 4} ${n + 4}" shape-rendering="crispEdges"><rect x="-2" y="-2" width="${n + 4}" height="${n + 4}" fill="#fff"/><g fill="#111">${r}${f(0, 0)}${f(n - 7, 0)}${f(0, n - 7)}</g></svg>`; }
+function qrOld(str) { let h = 7; for (const ch of str) h = (h * 31 + ch.charCodeAt(0)) >>> 0; h |= 1; const n = 29; let r = ''; const rnd = () => { h ^= h << 13; h >>>= 0; h ^= h >>> 17; h ^= h << 5; h >>>= 0; return h / 4294967296; }; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { if ((x < 8 && y < 8) || (x > n - 9 && y < 8) || (x < 8 && y > n - 9)) continue; if (rnd() > 0.5) r += `<rect x="${x}" y="${y}" width="1" height="1"/>`; } const f = (x, y) => `<rect x="${x}" y="${y}" width="7" height="7"/><rect x="${x + 1}" y="${y + 1}" width="5" height="5" fill="#fff"/><rect x="${x + 2}" y="${y + 2}" width="3" height="3"/>`; return `<svg class="qr" viewBox="-2 -2 ${n + 4} ${n + 4}" shape-rendering="crispEdges"><rect x="-2" y="-2" width="${n + 4}" height="${n + 4}" fill="#fff"/><g fill="#111">${r}${f(0, 0)}${f(n - 7, 0)}${f(0, n - 7)}</g></svg>`; }
 function renderPay() {
   const c = payCalc();
   const body = pay.method === 'cash' ? `<label>Tiền khách đưa<input id="pGiven" type="number" inputmode="numeric" min="0" step="1000" value="${pay.given || ''}"></label><div class="quick"><button data-given="${c.total}">Đủ tiền</button>${[100000, 200000, 500000, 1000000, 2000000].filter(v => v >= c.total * 0.4).map(v => `<button data-given="${v}">${fmt(v)}</button>`).join('')}</div><div class="sum t"><span>Tiền thối</span><span id="pChg">—</span></div>`
-    : pay.method === 'bank' ? `${qrSVG(c.total + '|' + pay.t + '|' + Date.now())}<p class="mut sm" style="text-align:center;margin:0">Mã QR minh hoạ · Nội dung: HOAVAN ${esc(tName(pay.t))} ${c.total}<br>Thay bằng mã VietQR của ngân hàng nhà hàng khi dùng thật.</p>`
+    : pay.method === 'bank' ? bankBox(c.total, 'HOAVAN ' + tName(pay.t))
       : `<div class="note">Khách quẹt hoặc chạm thẻ trên máy POS ngân hàng. Bấm xác nhận khi giao dịch thành công.</div>`;
   $('#mABody').innerHTML = `<div class="row" style="justify-content:space-between"><h2>Thanh toán · ${tName(pay.t)}</h2><button class="btn" data-act="close">Quay lại</button></div>
   <div class="g2"><div style="display:grid;gap:8px;align-content:start">
@@ -624,7 +665,13 @@ function paneS(el) {
     <label>Số bàn<input name="tables" type="number" min="1" max="80" value="${+c.tables}"></label><label>VAT (%)<input name="vat" type="number" min="0" max="20" step="0.5" value="${+c.vat}"></label>
     <div class="row full" style="justify-content:flex-end"><button class="btn p">Lưu thông tin</button></div></form>
     <div style="display:grid;gap:14px;align-content:start">
-      <div class="card"><h3>Ảnh nhà hàng trên màn hình chào</h3><div class="upl"><img src="${esc(hero || PH)}" alt="">${hero ? '' : '<p class="mut sm" style="max-width:24ch">Đang dùng cảnh bàn lẩu dựng 3D. Tải ảnh chụp nhà hàng thật để thay.</p>'}</div><div class="row" style="margin-top:10px"><label class="btn">Tải ảnh lên…<input type="file" accept="image/*" id="hFile" hidden></label>${hero ? '<button class="lk r" data-act="heroDel">Dùng lại cảnh 3D</button>' : ''}</div></div>
+      <div class="card"><h3>Ảnh nhà hàng trên màn hình chào</h3><div class="upl"><img src="${esc(hero || D.photoURL(D.HERO[0][0], 600, 375))}" alt="">${hero ? '' : '<p class="mut sm" style="max-width:24ch">Đang dùng ảnh mẫu. Tải ảnh chụp nhà hàng của bạn để thay.</p>'}</div><div class="row" style="margin-top:10px"><label class="btn">Tải ảnh lên…<input type="file" accept="image/*" id="hFile" hidden></label>${hero ? '<button class="lk r" data-act="heroDel">Dùng lại ảnh mẫu</button>' : ''}</div></div>
+      <form class="card fgrid" id="bkF"><h3 class="full">Chuyển khoản (VietQR)</h3><div class="full" style="max-width:240px;justify-self:center">${qrSVG(vietQR(0, ''))}</div>
+      <label>Ngân hàng<input name="bankName" maxlength="30" value="${esc(c.bankName || '')}"></label><label>Số tài khoản<input name="bankAcc" maxlength="30" value="${esc(c.bankAcc || '')}"></label>
+      <label class="full">Chủ tài khoản<input name="bankHolder" maxlength="50" value="${esc(c.bankHolder || '')}"></label>
+      <label class="full">Chuỗi mã VietQR (lấy từ mã QR ngân hàng)<textarea name="bankQR" rows="2" style="font-family:monospace;font-size:12px">${esc(c.bankQR || '')}</textarea></label>
+      <p class="mut sm full" style="margin:0">Khi thanh toán, app tự tạo mã QR có sẵn số tiền và nội dung “HOAVAN BAN x” từ chuỗi này.</p>
+      <div class="row full" style="justify-content:flex-end"><button class="btn p">Lưu</button></div></form>
       <div class="card"><h3>Đổi mã PIN quản lý</h3><form id="pinF" class="row"><input name="p" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="PIN mới 4 số" style="max-width:180px" required><button class="btn">Đổi PIN</button></form><p class="mut sm" style="margin:8px 0 0">PIN dùng để vào trang quản lý và thoát chế độ khách trên iPad (giữ tay 2 giây vào tên nhà hàng).</p></div>
       <div class="card"><h3>Kết nối & đồng bộ</h3><p class="sync-line"><i class="dot" data-sync-dot></i><span data-sync-text></span></p><p class="sm">Mã phòng dữ liệu: <code>${esc(S.room)}</code><br>${st.mode === 'firebase' ? 'Đang dùng Firebase Firestore.' : 'Máy chủ: ' + Object.entries(st.brokers).map(([h, v]) => esc(h) + ' (' + ({ online: 'đã kết nối', connecting: 'đang nối', offline: 'mất kết nối', error: 'lỗi' }[v] || v) + ')').join(', ')}</p><p class="mut sm" style="margin:0">Mọi thiết bị mở cùng địa chỉ trang này sẽ dùng chung dữ liệu. Để chạy ổn định lâu dài, dán cấu hình Firebase vào file <code>config.js</code>.</p></div>
       <div class="card"><h3>Dữ liệu</h3><div class="row"><button class="btn" data-act="sample">Tạo dữ liệu bán hàng mẫu (30 ngày)</button><button class="btn" data-act="sampleDel">Xoá dữ liệu mẫu</button></div><p class="mut sm" style="margin:8px 0 0">Dữ liệu mẫu giúp xem thử trang Thống kê. Hoá đơn mẫu được đánh dấu “mẫu”.</p></div>
@@ -632,6 +679,7 @@ function paneS(el) {
   syncUI();
   const f = $('#sF'); f.onsubmit = e => { e.preventDefault(); const d = {}; ['name', 'tagline', 'about', 'address', 'hours', 'phone', 'wifi'].forEach(k => d[k] = f[k].value.trim()); d.tables = Math.max(1, Math.min(80, +f.tables.value || 16)); d.vat = Math.max(0, +f.vat.value || 0); saveCfg(d); toast('Đã lưu. iPad đã cập nhật.'); };
   $('#hFile').onchange = async e => { const file = e.target.files[0]; if (!file) return; try { const url = await shrink(file, 1280); const mid = S.newId('img'); S.set('media', mid, { data: url }); saveCfg({ hero: mid }); renderPane(true); toast('Đã cập nhật ảnh nhà hàng.'); } catch (x) { toast('Không đọc được ảnh này.'); } };
+  $('#bkF').onsubmit = e => { e.preventDefault(); const f = e.target, q = f.bankQR.value.replace(/\s+/g, ''); if (q && !/^000201/.test(q)) { toast('Chuỗi VietQR không hợp lệ (phải bắt đầu bằng 000201).'); return; } saveCfg({ bankName: f.bankName.value.trim(), bankAcc: f.bankAcc.value.trim(), bankHolder: f.bankHolder.value.trim(), bankQR: q }); renderPane(true); toast('Đã lưu thông tin chuyển khoản.'); };
   $('#pinF').onsubmit = async e => { e.preventDefault(); const v = e.target.p.value; if (!/^\d{4}$/.test(v)) { toast('PIN gồm đúng 4 chữ số.'); return; } saveCfg({ pin: await sha(v) }); e.target.reset(); toast('Đã đổi PIN.'); };
 }
 function saveCfg(patch) { S.set('config', 'main', Object.assign({}, S.get('config', 'main') || {}, patch, { id: undefined })); }
@@ -699,6 +747,8 @@ const ACT = {
   mDel: b => { S.del('menu', b.dataset.id); hide('#mA'); renderPane(true); },
   heroDel: () => { saveCfg({ hero: '' }); renderPane(true); },
   sample: makeSample,
+  v3d: () => set3D(!$('#mDish').classList.contains('is3d')),
+  kQR: () => { const c = calc(mergeLines(openOrders(table))); closeDrawers(); $('#mABody').innerHTML = `<div class="sent"><h2>Chuyển khoản · ${esc(tName(table))}</h2>${bankBox(c.total, 'HOAVAN ' + tName(table))}<p class="mut sm" style="margin:0">Số tiền dự kiến, đã gồm ưu đãi và VAT. Thu ngân sẽ xác nhận khi nhận được tiền.</p><div class="row" style="justify-content:center"><button class="btn big" data-act="close">Đóng</button><button class="btn p big" data-call="bill">Báo thu ngân đã chuyển</button></div></div>`; $('#mABody').parentElement.classList.add('kiosk-sheet'); show('#mA'); },
   sampleDel: () => confirmModal('Xoá dữ liệu mẫu?', 'Chỉ xoá các hoá đơn được đánh dấu mẫu. Hoá đơn thật giữ nguyên.', 'Xoá dữ liệu mẫu', () => { bills().filter(b => b.sample).forEach(b => S.del('bills', b.id)); toast('Đã xoá dữ liệu mẫu.'); }),
 };
 document.addEventListener('click', e => {
@@ -707,7 +757,7 @@ document.addEventListener('click', e => {
   const d = b.dataset;
   if (d.act && ACT[d.act]) ACT[d.act](b);
   else if (d.kcat) { kCat = d.kcat; $$('#rail button').forEach(x => x.classList.toggle('on', x.dataset.kcat === kCat)); const s = $('#sec-' + kCat); if (s) s.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }
-  else if (d.open) openDish(d.open);
+  else if (d.open) { if (d.go) showWelcome(false); openDish(d.open); }
   else if (d.add) addToCart(d.add, 1, '');
   else if (d.cq != null) { const l = cart[+d.cq]; if (l) { l.qty += +d.d; if (l.qty <= 0) cart.splice(+d.cq, 1); saveCart(); renderCartBadge(); renderCart(); renderKiosk(); } }
   else if (d.call) call(d.call);

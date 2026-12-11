@@ -41,3 +41,15 @@ Mọi món được dựng 3D bằng mã (Three.js, vật liệu PBR, ánh sáng
 - `lib/`: three.js r147 (MIT) và mqtt.js 5 (MIT).
 
 Thông tin nhà hàng, địa chỉ, giá và số điện thoại là dữ liệu mẫu, sửa trong trang quản lý.
+
+
+## Ảnh món ăn (bản 2)
+- Ảnh món và ảnh nhà hàng là **ảnh chụp thật** từ Unsplash (giấy phép Unsplash: miễn phí, dùng cả thương mại, không bắt buộc ghi nguồn), tải trực tiếp độ phân giải cao (ảnh nét gấp đôi trên màn hình Retina/iPad).
+- Muốn dùng ảnh của chính nhà hàng: Admin → Thực đơn → Sửa món → Tải ảnh. Ảnh tải lên được ưu tiên hơn ảnh mẫu.
+- Mô hình 3D vẫn còn: trong chi tiết món bấm **Xoay 360°**.
+- Cảm ơn các nhiếp ảnh gia: Leongsan, wang binghua, Alexandre Valdivia, note thanun, Shengzhan Jiao, Lee Milo, MChe Lee, Peijia Li, Daniel Klein, William Warby, GONG TY, Cera, Kier in Sight Archives, Peppered Pixels, Nowbelov, Estúdio Bloom, Youjeen Cho, ibmoon Kim, Mae Mu, Viacheslav Shatunov, engin akyurt, Yihan Wang (Unsplash).
+
+## Chuyển khoản bằng mã QR
+- Khi thanh toán chọn **Chuyển khoản**: app tạo mã VietQR từ tài khoản Vietcombank của chủ quán, **tự điền số tiền và nội dung** “HOAVAN BAN x”. Quét bằng app ngân hàng bất kỳ.
+- Khách trên iPad: Món đã gọi → **Chuyển khoản bằng mã QR**.
+- Đổi tài khoản: Admin → Nhà hàng & cài đặt → Chuyển khoản (VietQR).

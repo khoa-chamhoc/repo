@@ -52,6 +52,7 @@
       <p class="about" id="wAbout"></p>
       <ul class="info" id="wInfo"></ul>
       <div class="wpromos" id="wPromos"></div>
+      <div class="wgal" id="wGal"></div>
       <div class="wact"><button class="btn p xl" data-act="start">Bắt đầu gọi món</button><span class="tablebadge" id="wTable"></span></div>
     </div>
   </div>
@@ -69,6 +70,7 @@
   <main class="kmain">
     <nav class="rail" id="rail" aria-label="Danh mục"></nav>
     <div class="kcontent">
+      <section class="kinfo" id="kInfo"></section>
       <div class="pstrip" id="pstrip"></div>
       <div class="kgrid" id="kgrid"></div>
     </div>
@@ -80,6 +82,7 @@
       <div class="stage">
         <canvas id="viewer"></canvas>
         <img id="dPhoto" alt="" hidden>
+        <button class="v3d" id="v3dBtn" data-act="v3d" hidden>Xoay 360°</button>
         <div class="hint" id="dHint">Kéo để xoay 360° · Chụm hai ngón để phóng to</div>
         <div class="vctl" id="vctl">
           <button data-v="auto" class="on" aria-pressed="true">Tự xoay</button>
@@ -87,7 +90,6 @@
           <button data-v="side">Ngang tầm mắt</button>
           <button data-v="in" aria-label="Phóng to">＋</button>
           <button data-v="out" aria-label="Thu nhỏ">－</button>
-          <button data-v="photo" id="vPhotoBtn" hidden>Ảnh thật</button>
         </div>
       </div>
       <div class="dinfo">
@@ -175,6 +177,7 @@
 <script src="lib/RoundedBoxGeometry.js"></script>
 <script src="lib/OrbitControls.js"></script>
 <script src="lib/mqtt.min.js"></script>
+<script src="lib/qrcode.js"></script>
 <script src="js/food3d.js"></script>
 <script src="js/data.js"></script>
 <script src="js/store.js"></script>

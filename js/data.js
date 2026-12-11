@@ -39,6 +39,38 @@ const MENU = [
 ];
 MENU.forEach((x, i) => x.order = i);
 
+/* Ảnh chụp thật (giấy phép Unsplash, miễn phí dùng thương mại). Admin tải ảnh riêng lên thì ảnh đó được ưu tiên. */
+const PHOTOS = {
+  uyenuong: ['1784429611794-aecb6ebaef48', 'Leongsan'],
+  tuxuyen: ['1767354063743-a296165b0685', 'wang binghua'],
+  namthanh: ['1783615293107-54bae420c690', 'Alexandre Valdivia'],
+  thai: ['1777113310299-c3e41dec4e0f', 'note thanun'],
+  cachua: ['1688990153652-5f52924e1c52', 'Shengzhan Jiao'],
+  bomy: ['1768203627849-a6c5cb9adb3d', 'Lee Milo'],
+  wagyu: ['1764994880917-b46601e402ab', 'Leongsan'],
+  bacbo: ['1768203632885-91485e5f4036', 'Lee Milo'],
+  cuu: ['1773969431744-96a39447d271', 'MChe Lee'],
+  heo: ['1611345157614-26d3bdd10c93', 'Peijia Li'],
+  tom: ['1565680018434-b513d5e5fd47', 'Daniel Klein'],
+  muc: ['1703756292793-287f082d3a45', 'William Warby'],
+  sodiep: ['1767584949756-36f36d043a6c', 'GONG TY'],
+  vien: ['1614104030967-5ca61a54247b', 'Cera'],
+  kimcham: ['1620582708067-9f6ba1e2fc1c', 'Kier in Sight Archives'],
+  namtonghop: ['1755108906864-fdaadb8ab5f1', 'Peppered Pixels'],
+  dauhu: ['1765295138774-5e1ae99b2103', 'Leongsan'],
+  rau: ['1769195045431-15f636e12b68', 'Nowbelov'],
+  ngo: ['1590005176489-db2e714711fc', 'Estúdio Bloom'],
+  mikeo: ['1558985212-324add95595a', 'Youjeen Cho'],
+  mien: ['1700323861852-069271b695b3', 'ibmoon Kim'],
+  tratac: ['1556679343-c7306c1976bc', 'Mae Mu'],
+  tradao: ['1762883469122-c15463bbce28', 'Viacheslav Shatunov'],
+  bia: ['1608270586620-248524c67de9', 'engin akyurt'],
+  khucbach: ['1768203635611-c8542d3d1c6f', 'Lee Milo'],
+};
+const HERO = [['1759893497863-c90a6dfa7a86', '北美餐饮通'], ['1703945530505-2f06e3e1cf97', 'Yihan Wang'], ['1784429611794-aecb6ebaef48', 'Leongsan']];
+const photoURL = (id, w, h) => 'https://images.unsplash.com/photo-' + id + '?auto=format&fit=crop&crop=entropy&q=78&w=' + w + (h ? '&h=' + h : '');
+
+
 /* Tết và Trung thu theo âm lịch (dương lịch tương ứng) */
 const TET = { 2025: '2025-01-29', 2026: '2026-02-17', 2027: '2027-02-06', 2028: '2028-01-26', 2029: '2029-02-13', 2030: '2030-02-03', 2031: '2031-01-23' };
 const TRUNGTHU = { 2025: '2025-10-06', 2026: '2026-09-25', 2027: '2027-09-15', 2028: '2028-10-03', 2029: '2029-09-22', 2030: '2030-09-12', 2031: '2031-10-01' };
@@ -71,6 +103,9 @@ const CONFIG = {
   tables: 16, vat: 8, theme: 'auto',
   pin: '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4', // SHA-256 của "1234"
   hero: '',
+  /* Chuyển khoản: chuỗi VietQR (EMVCo) giải mã từ mã QR Vietcombank của chủ quán. App tự thêm số tiền + nội dung. */
+  bankQR: '00020101021138540010A00000072701240006970436011010244546520208QRIBFTTA53037045802VN6304D0E6',
+  bankName: 'Vietcombank', bankAcc: '1024454652', bankHolder: 'NGUYEN DANG KHOA',
 };
 
 const THEMES = {
@@ -121,5 +156,5 @@ const DECOR = {
   },
 };
 
-window.HV_DATA = { CATS, MENU, CONFIG, THEMES, DECOR, defaultPromos, autoTheme, ymd, addDays, pad };
+window.HV_DATA = { PHOTOS, HERO, photoURL, CATS, MENU, CONFIG, THEMES, DECOR, defaultPromos, autoTheme, ymd, addDays, pad };
 })();
