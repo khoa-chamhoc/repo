@@ -345,6 +345,8 @@ code{background:var(--soft);padding:1px 6px;border-radius:6px;overflow-wrap:anyw
 /* trang trí theo mùa không được che nút: trong thực đơn bỏ góc trên, góc dưới nhỏ và mờ, thanh trên nằm trên lớp trang trí */
 .kiosk.inmenu .decor .tl,.kiosk.inmenu .decor .tr{display:none}
 .kiosk.inmenu .decor .bl,.kiosk.inmenu .decor .br{opacity:.28;width:clamp(60px,7vw,96px)}
-.kiosk .kbar{z-index:35;background:var(--kbg)}
+.kiosk.inmenu .kbar{z-index:35;background:var(--kbg)}
 .decor,.decor *{pointer-events:none!important}
 .sent .bankqr svg.qr{width:100%;height:auto;max-width:260px}
+
+.wpromos,.pstrip{scrollbar-width:none}.wpromos::-webkit-scrollbar,.pstrip::-webkit-scrollbar{display:none}
