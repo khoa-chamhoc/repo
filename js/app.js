@@ -337,7 +337,7 @@ function openDish(id) {
   show('#mDish');
 }
 let dMode = 'photo', dHas3d = false;
-const Spin = { raf: 0, a: 0, auto: true, fr: null, idx: -1, last: 0, hold: 0, dx: null };
+const Spin = { raf: 0, tilt: 56, dy: null, a: 0, auto: true, fr: null, idx: -1, last: 0, hold: 0, dx: null };
 function setMode(md) {
   const m = dItem; dMode = md; $('#mDish').classList.toggle('is3d', md !== 'photo');
   $('#dPhoto').hidden = md !== 'photo'; $('#spin').hidden = md !== 'spin'; $('#viewer').hidden = md !== '3d';
@@ -348,14 +348,14 @@ function setMode(md) {
   if (md === '3d' && m) {
     requestAnimationFrame(() => { try { if (!viewer) viewer = F.Viewer($('#viewer')); viewer.load(m.model || m.id); viewer.setAuto(true); $$('#vctl [data-v=auto]').forEach(b => { b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); }); } catch (e) { console.warn(e); } });
   } else if (viewer) viewer.setAuto(false);
-  if (md !== 'photo') { const h = $('#dHint'); h.textContent = md === 'spin' ? 'Kéo sang trái/phải để xoay món' : 'Kéo để xoay 360° · Chụm hai ngón để phóng to'; h.style.opacity = 1; clearTimeout(h.t); h.t = setTimeout(() => h.style.opacity = 0, 3000); }
+  if (md !== 'photo') { const h = $('#dHint'); h.textContent = md === 'spin' ? 'Kéo trái/phải để xoay · kéo lên/xuống để nghiêng đĩa' : 'Kéo để xoay 360° · Chụm hai ngón để phóng to'; h.style.opacity = 1; clearTimeout(h.t); h.t = setTimeout(() => h.style.opacity = 0, 3000); }
 }
 function set3D(on) { setMode(on ? 'spin' : 'photo'); }
 /* Xoay 360° bằng ảnh thật: bộ ảnh chụp vòng quanh món (nếu admin đã tải) hoặc đĩa ảnh thật xoay trên bàn xoay */
 function spinStart(m) {
   cancelAnimationFrame(Spin.raf);
   const fr = (m.spin || []).map(media).filter(Boolean);
-  Spin.fr = fr.length >= 4 ? fr : null; Spin.a = 0; Spin.auto = true; Spin.idx = -1; Spin.last = performance.now();
+  Spin.fr = fr.length >= 4 ? fr : null; Spin.a = 0; Spin.tilt = 56; Spin.auto = true; Spin.idx = -1; Spin.last = performance.now();
   const fi = $('#frames');
   if (Spin.fr) { fi.hidden = false; $('#tt').hidden = true; Spin.fr.forEach(u => { const i = new Image(); i.src = u; }); $('#spinLbl').textContent = 'Ảnh chụp thật · ' + Spin.fr.length + ' góc'; }
   else { fi.hidden = true; $('#tt').hidden = false; $('#disc').style.backgroundImage = 'url("' + (photoSrc(m, 1100, 1100) || thumbFor(m) || PH).replace(/"/g, '%22') + '")'; $('#spinLbl').textContent = 'Ảnh chụp thật trên bàn xoay'; }
@@ -364,15 +364,15 @@ function spinStart(m) {
     const dt = Math.min(0.05, (now - Spin.last) / 1000); Spin.last = now;
     if (Spin.auto && now > Spin.hold) Spin.a += dt * (Spin.fr ? 40 : 22);
     if (Spin.fr) { const n = Spin.fr.length, k = Math.floor((((Spin.a % 360) + 360) % 360) / 360 * n) % n; if (k !== Spin.idx) { Spin.idx = k; fi.src = Spin.fr[k]; } }
-    else $('#disc').style.transform = 'rotateX(56deg) rotateZ(' + Spin.a.toFixed(2) + 'deg)';
+    else $('#disc').style.transform = 'rotateX(' + Spin.tilt.toFixed(1) + 'deg) rotateZ(' + Spin.a.toFixed(2) + 'deg)';
     Spin.raf = requestAnimationFrame(loop);
   };
   Spin.raf = requestAnimationFrame(loop);
 }
 (function spinDrag() {
   const el = $('#spin'); if (!el) return;
-  el.addEventListener('pointerdown', e => { Spin.dx = e.clientX; Spin.hold = Infinity; el.setPointerCapture(e.pointerId); el.classList.add('grab'); });
-  el.addEventListener('pointermove', e => { if (Spin.dx == null) return; Spin.a -= (e.clientX - Spin.dx) * (Spin.fr ? 0.6 : 0.45); Spin.dx = e.clientX; });
+  el.addEventListener('pointerdown', e => { Spin.dx = e.clientX; Spin.dy = e.clientY; Spin.hold = Infinity; el.setPointerCapture(e.pointerId); el.classList.add('grab'); });
+  el.addEventListener('pointermove', e => { if (Spin.dx == null) return; Spin.a -= (e.clientX - Spin.dx) * (Spin.fr ? 0.6 : 0.45); Spin.dx = e.clientX; if (!Spin.fr) { Spin.tilt = Math.max(0, Math.min(72, Spin.tilt + (e.clientY - Spin.dy) * 0.25)); } Spin.dy = e.clientY; });
   const up = () => { if (Spin.dx == null) return; Spin.dx = null; Spin.hold = performance.now() + 2500; el.classList.remove('grab'); };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
 })();
