@@ -46,7 +46,6 @@ Thông tin nhà hàng, địa chỉ, giá và số điện thoại là dữ li�
 ## Ảnh món ăn (bản 2)
 - Ảnh món và ảnh nhà hàng là **ảnh chụp thật** từ Unsplash (giấy phép Unsplash: miễn phí, dùng cả thương mại, không bắt buộc ghi nguồn), tải trực tiếp độ phân giải cao (ảnh nét gấp đôi trên màn hình Retina/iPad).
 - Muốn dùng ảnh của chính nhà hàng: Admin → Thực đơn → Sửa món → Tải ảnh. Ảnh tải lên được ưu tiên hơn ảnh mẫu.
-- Mô hình 3D vẫn còn: trong chi tiết món bấm **Xoay 360°**.
 - Cảm ơn các nhiếp ảnh gia: Leongsan, Alexandre Valdivia, note thanun, Shengzhan Jiao, Lee Milo, MChe Lee, Peijia Li, Daniel Klein, hlgiovanni, GONG TY, Cera, Peppered Pixels, Nowbelov, Estúdio Bloom, Youjeen Cho, ibmoon Kim, Mae Mu, Viacheslav Shatunov, engin akyurt, Yihan Wang (Unsplash).
 
 ## Chuyển khoản bằng mã QR
@@ -54,7 +53,3 @@ Thông tin nhà hàng, địa chỉ, giá và số điện thoại là dữ li�
 - Khách trên iPad: Món đã gọi → **Chuyển khoản bằng mã QR**.
 - Đổi tài khoản: Admin → Nhà hàng & cài đặt → Chuyển khoản (VietQR).
 
-## Xoay 360° bằng ảnh thật
-- Bấm vào món → **Xoay 360°**. Mặc định: ảnh chụp thật của món đặt trên đĩa, xoay như bàn xoay (kéo tay để xoay). Nút **Mô hình 3D** vẫn còn.
-- **360° thật 100%**: Admin → Thực đơn → Sửa món → *Ảnh 360° thật* → chọn **1 video ngắn quay vòng quanh món** (app tự tách 24 khung hình) hoặc 12–36 ảnh chụp đều tay quanh món. iPad sẽ xoay bằng chính các ảnh đó, giống web xem xe.
-- Mẹo quay: đặt món giữa bàn, cầm điện thoại cùng độ cao, đi một vòng tròn đều trong 8–10 giây, không zoom.

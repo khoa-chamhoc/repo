@@ -266,7 +266,7 @@ function renderKiosk() {
 function card(m, now) {
   const pr = priceOf(m, now), off = m.on === false, q = cart.filter(l => l.id === m.id).reduce((a, l) => a + l.qty, 0);
   const pct = pr.price < pr.orig ? Math.round((1 - pr.price / pr.orig) * 100) : 0;
-  return `<article class="dcard${off ? ' off' : ''}"><button class="dimg" data-open="${esc(m.id)}" aria-label="Xem ${esc(m.name)}">${img(m, '', 560)}${can3D && F.DISHES[m.model || m.id] ? '<span class="b3d">360°</span>' : ''}${pct ? `<span class="bdisc">−${pct}%</span>` : ''}${q ? `<span class="bq">${q}</span>` : ''}</button>
+  return `<article class="dcard${off ? ' off' : ''}"><button class="dimg" data-open="${esc(m.id)}" aria-label="Xem ${esc(m.name)}">${img(m, '', 560)}${pct ? `<span class="bdisc">−${pct}%</span>` : ''}${q ? `<span class="bq">${q}</span>` : ''}</button>
   <div class="dbody"><h4>${esc(m.name)}</h4><div>${(m.tags || []).map(tagHTML).join('')}</div><p>${esc(m.desc)}</p><div class="drow"><span class="price">${off ? 'Tạm hết' : fmt(pr.price)}${pr.price < pr.orig && !off ? `<s>${fmt(pr.orig)}</s>` : ''}</span>${off ? '' : `<button class="addq" data-add="${esc(m.id)}" aria-label="Thêm ${esc(m.name)}">+</button>`}</div></div></article>`;
 }
 const TAGS = { best: 'Bán chạy', spicy: 'Cay', premium: 'Cao cấp', veg: 'Chay được' };
@@ -333,7 +333,7 @@ function openDish(id) {
   const sid = !(m.photo && media(m.photo)) && stockId(m);
   if (sid) dp.srcset = D.photoURL(sid, 1200, 900) + ' 1x, ' + D.photoURL(sid, 2000, 1500) + ' 2x'; else dp.removeAttribute('srcset');
   dp.src = photo || thumbFor(m) || PH;
-  dHas3d = has3d; setMode('photo'); $('#v3dBtn').hidden = false; $('#vm3d').hidden = !has3d;
+  dHas3d = has3d; setMode('photo'); $('#v3dBtn').hidden = true; $('#vm3d').hidden = !has3d;
   show('#mDish');
 }
 let dMode = 'photo', dHas3d = false;
@@ -665,13 +665,12 @@ function mEdit(id) {
   <label>Giá vốn (đ)<input name="cost" type="number" min="0" step="1000" required value="${+m.cost}"></label>
   <div class="full"><b class="sm">Nhãn</b><div class="days">${Object.entries(TAGS).map(([k, v]) => `<label><input type="checkbox" name="tag" value="${k}" ${(m.tags || []).includes(k) ? 'checked' : ''}>${v}</label>`).join('')}</div></div>
   <div class="full"><b class="sm">Ảnh chụp thật (tuỳ chọn, sẽ thay ảnh 3D trên thẻ món; 3D vẫn xem được)</b><div class="upl"><img id="mImg" src="${esc((photo && media(photo)) || thumbFor(m) || PH)}" alt=""><div class="row"><label class="btn" style="display:inline-flex">Chọn ảnh…<input type="file" accept="image/*" id="mFile" hidden></label><button type="button" class="lk r" id="mNoPhoto">Bỏ ảnh thật</button></div></div></div>
-  <div class="full"><b class="sm">Ảnh 360° thật: quay 1 video ngắn đi vòng quanh món (hoặc chụp 12–36 ảnh đều tay quanh món)</b><div class="row" style="margin-top:6px"><label class="btn" style="display:inline-flex">Chọn video hoặc nhiều ảnh…<input type="file" accept="video/*,image/*" multiple id="mSpin" hidden></label><span class="mut sm" id="mSpinN">${(m.spin || []).length ? m.spin.length + ' góc chụp' : 'Chưa có (đang dùng ảnh thật trên bàn xoay)'}</span><button type="button" class="lk r" id="mNoSpin">Xoá bộ 360°</button></div></div>
   <p class="err full" id="mErr"></p>
   <div class="row full" style="justify-content:space-between">${id && !D.MENU.find(x => x.id === id) ? `<button type="button" class="lk r" data-act="mDel" data-id="${esc(id)}">Xoá món</button>` : '<span></span>'}<div class="row"><button type="button" class="btn" data-act="close">Huỷ</button><button class="btn p">Lưu món</button></div></div></form>`;
   const f = $('#mF');
   $('#mFile').onchange = async e => { const file = e.target.files[0]; if (!file) return; try { const url = await shrink(file, 720); const mid = S.newId('img'); S.set('media', mid, { data: url }); photo = mid; $('#mImg').src = url; } catch (x) { $('#mErr').textContent = 'Không đọc được ảnh này.'; } };
   let spin = (m.spin || []).slice();
-  $('#mSpin').onchange = async e => {
+  if ($('#mSpin')) $('#mSpin').onchange = async e => {
     const files = Array.from(e.target.files || []); if (!files.length) return; const st = $('#mSpinN'); st.textContent = 'Đang xử lý…';
     try {
       let urls = [];
@@ -683,7 +682,7 @@ function mEdit(id) {
       st.textContent = spin.length + ' góc chụp · bấm Lưu món';
     } catch (x) { st.textContent = 'Không đọc được tệp này.'; }
   };
-  $('#mNoSpin').onclick = () => { spin = []; $('#mSpinN').textContent = 'Đã xoá · bấm Lưu món'; };
+  if ($('#mNoSpin')) $('#mNoSpin').onclick = () => { spin = []; $('#mSpinN').textContent = 'Đã xoá · bấm Lưu món'; };
   $('#mNoPhoto').onclick = () => { photo = ''; $('#mImg').src = thumbFor(Object.assign({}, m, { photo: '', model: f.model.value })) || PH; };
   f.onsubmit = e => {
     e.preventDefault(); const price = +f.price.value, cost = +f.cost.value;
