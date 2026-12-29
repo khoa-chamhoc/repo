@@ -273,15 +273,17 @@ create table if not exists public.hv_docs (
   doc  jsonb not null,
   t    bigint not null default 0,
   updated_at timestamptz not null default now(),
-  primary key (room, col, id)
+  primary key (room, col, id),
+  constraint hv_col_ok check (col in ('config','menu','promos','orders','calls','bills','media','msgs','feedback')),
+  constraint hv_id_ok check (char_length(id) between 1 and 80),
+  constraint hv_size_ok check (pg_column_size(doc) < 1500000)
 );
 alter table public.hv_docs enable row level security;
-drop policy if exists "hv_read" on public.hv_docs;
-drop policy if exists "hv_insert" on public.hv_docs;
-drop policy if exists "hv_update" on public.hv_docs;
-create policy "hv_read"   on public.hv_docs for select to anon using (true);
-create policy "hv_insert" on public.hv_docs for insert to anon with check (true);
-create policy "hv_update" on public.hv_docs for update to anon using (true) with check (true);
+-- Chỉ đọc/ghi được dữ liệu của đúng phòng nhà hàng này; không ai xoá được dữ liệu.
+create policy "hv_read"   on public.hv_docs for select to anon, authenticated using (room = '${S.room}');
+create policy "hv_insert" on public.hv_docs for insert to anon, authenticated with check (room = '${S.room}');
+create policy "hv_update" on public.hv_docs for update to anon, authenticated using (room = '${S.room}') with check (room = '${S.room}');
+grant select, insert, update on public.hv_docs to anon, authenticated;
 alter table public.hv_docs replica identity full;
 alter publication supabase_realtime add table public.hv_docs;`;
 function dataPane(el) {

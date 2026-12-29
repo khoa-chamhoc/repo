@@ -9,5 +9,5 @@ window.HV_CONFIG = {
   mqtt: ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'],
   firebase: null,
   /* Supabase (cơ sở dữ liệu thật): dán Project URL và khoá anon public (Settings → API). Xem README mục Supabase. */
-  supabase: { url: '', anonKey: '' }
+  supabase: { url: 'https://gshnjnboqbfpknrtfhor.supabase.co', anonKey: 'sb_publishable_SXsVncmX7BzT_yB2b4K7lQ_q9PbP7Tc' }
 };
