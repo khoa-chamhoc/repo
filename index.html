@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css?v=8">
+<link rel="stylesheet" href="css/app.css?v=10">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23e0301e'/%3E%3Cpath d='M32 12c6 10 14 14 14 26a14 14 0 0 1-28 0c0-7 4-10 6-15 2 5 4 7 6 7-2-6 0-12 2-18z' fill='%23f5b638'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -61,6 +61,7 @@
     <button class="brand" data-act="welcome" aria-label="Về trang chào"><span class="logo" aria-hidden="true"></span><span id="kName"></span></button>
     <span class="tablepill" id="kTable"></span>
     <nav class="knav">
+      <button class="kbtn chatb" data-act="chatOpen"><span>Hỗ trợ</span><b id="kChatN"></b></button>
       <button class="kbtn" data-act="callOpen">Gọi nhân viên</button>
       <button class="kbtn" data-act="ordersOpen">Món đã gọi <b id="kOrdCount"></b></button>
       <button class="kbtn cart" data-act="cartOpen"><span>Giỏ món</span><b id="kCartCount">0</b><em id="kCartSum"></em></button>
@@ -72,6 +73,7 @@
     <div class="kcontent">
       <section class="kinfo" id="kInfo"></section>
       <div class="pstrip" id="pstrip"></div>
+      <div class="ksearch"><input id="kSearch" type="search" placeholder="Tìm món: bò, nấm, chay, không cay…" autocomplete="off" aria-label="Tìm món"></div>
       <div class="kgrid" id="kgrid"></div>
     </div>
   </main>
@@ -119,6 +121,11 @@
     <div class="dl" id="oLines"></div>
     <div class="df" id="oFoot"></div>
   </aside>
+  <aside class="drawer chatd" id="chatD" aria-label="Trợ lý hỗ trợ khách">
+    <div class="dh"><div class="cbh"><span class="cbav" aria-hidden="true"></span><div><h2>Hỗ trợ khách hàng</h2><small id="chatMode"></small></div></div><button class="x" data-act="drawerClose" aria-label="Đóng">✕</button></div>
+    <div class="dl chatlog" id="chatLog" aria-live="polite"></div>
+    <form class="chatin" id="chatF"><input id="chatQ" autocomplete="off" maxlength="300" aria-label="Nhập tin nhắn"><button class="btn p">Gửi</button></form>
+  </aside>
   <div class="scrim" id="scrim" data-act="drawerClose"></div>
 
   <div class="modal" id="mCall"><div class="sheet">
@@ -129,6 +136,7 @@
       <button data-call="tools"><b>Thêm chén đũa</b><span>Chén, đũa, muỗng, khăn</span></button>
       <button data-call="bill"><b>Thanh toán</b><span>Mang hoá đơn ra bàn</span></button>
     </div>
+    <button class="btn xl" data-act="chatOpen">Nhắn tin / hỏi trợ lý ảo</button>
     <button class="btn" data-act="close">Đóng</button>
   </div></div>
 
@@ -146,6 +154,8 @@
       <button data-tab="promo">Khuyến mãi</button>
       <button data-tab="theme">Giao diện mùa</button>
       <button data-tab="menu">Thực đơn</button>
+      <button data-tab="support">Hỗ trợ khách <b class="nb" id="nbSup"></b></button>
+      <button data-tab="data">Dữ liệu</button>
       <button data-tab="settings">Nhà hàng & cài đặt</button>
     </nav>
     <div class="sfoot"><p class="sync-line"><i class="dot" data-sync-dot></i><span data-sync-text></span></p><button class="btn ghost" data-act="lock">Khoá & thoát</button></div>
@@ -159,6 +169,8 @@
     <section data-pane="theme" hidden></section>
     <section data-pane="menu" hidden></section>
     <section data-pane="settings" hidden></section>
+    <section data-pane="support" hidden></section>
+    <section data-pane="data" hidden></section>
   </main>
 </section>
 
@@ -180,9 +192,10 @@
 <script src="lib/OrbitControls.js"></script>
 <script src="lib/mqtt.min.js"></script>
 <script src="lib/qrcode.js"></script>
-<script src="js/food3d.js?v=8"></script>
-<script src="js/data.js?v=8"></script>
-<script src="js/store.js?v=8"></script>
-<script src="js/app.js?v=8"></script>
+<script src="js/food3d.js?v=10"></script>
+<script src="js/data.js?v=10"></script>
+<script src="js/store.js?v=10"></script>
+<script src="js/app.js?v=10"></script>
+<script src="js/chat.js?v=10"></script>
 </body>
 </html>

@@ -7,5 +7,7 @@
 window.HV_CONFIG = {
   room: 'hoavan-6b7ff67e89',
   mqtt: ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'],
-  firebase: null
+  firebase: null,
+  /* Supabase (cơ sở dữ liệu thật): dán Project URL và khoá anon public (Settings → API). Xem README mục Supabase. */
+  supabase: { url: '', anonKey: '' }
 };

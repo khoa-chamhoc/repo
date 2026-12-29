@@ -6,13 +6,15 @@
 (function () {
 'use strict';
 const CFG = window.HV_CONFIG || {};
+/* Supabase nhập từ trang Admin > Dữ liệu (lưu trên máy này) được ưu tiên hơn config.js */
+try { const o = JSON.parse(localStorage.getItem('hv:sb') || 'null'); if (o && o.url && o.anonKey) CFG.supabase = o; } catch (e) { /* */ }
 const ROOM = (CFG.room || 'hoavan-demo').replace(/[^a-zA-Z0-9_-]/g, '');
 const PREFIX = 'hoavan/v1/' + ROOM + '/';
 const LS = 'hv:' + ROOM + ':';
-const COLS = ['config', 'menu', 'promos', 'orders', 'calls', 'bills', 'media'];
+const COLS = ['config', 'menu', 'promos', 'orders', 'calls', 'bills', 'media', 'msgs', 'feedback'];
 const data = {}; COLS.forEach(c => data[c] = {});
 const subs = new Set();
-const status = { mode: 'local', brokers: {}, firebase: null, lastSync: 0 };
+const status = { mode: 'local', brokers: {}, firebase: null, supabase: null, sbError: '', lastSync: 0 };
 let notifyTimer = 0; const dirty = new Set();
 function notify(col) { dirty.add(col); clearTimeout(notifyTimer); notifyTimer = setTimeout(() => { const cs = Array.from(dirty); dirty.clear(); cs.forEach(c => subs.forEach(fn => { try { fn(c); } catch (e) { console.error(e); } })); }, 30); }
 
@@ -106,6 +108,37 @@ async function startFirebase() {
   } catch (e) { status.firebase = 'error'; return false; }
 }
 
+/* ---------- Supabase (cơ sở dữ liệu thật, khuyên dùng) ----------
+   Bảng hv_docs(room, col, id, doc jsonb, t bigint) + Realtime. Xem README mục Supabase. */
+let sb = null;
+async function startSupabase() {
+  const c = CFG.supabase; if (!c || !c.url || !c.anonKey) return false;
+  try {
+    if (!window.supabase) await loadScript('lib/supabase.js');
+    sb = window.supabase.createClient(c.url, c.anonKey, { auth: { persistSession: false } });
+    status.mode = 'supabase'; status.supabase = 'connecting'; notify('status');
+    // nhận thay đổi thời gian thực
+    sb.channel('hv-' + ROOM).on('postgres_changes', { event: '*', schema: 'public', table: 'hv_docs', filter: 'room=eq.' + ROOM }, p => {
+      const r = p.new; if (r && r.col) accept(r.col, r.id, r.doc, 'sb');
+    }).subscribe(st => { if (st === 'SUBSCRIBED') { status.supabase = 'online'; notify('status'); } else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') { status.supabase = 'error'; notify('status'); } });
+    // tải toàn bộ dữ liệu hiện có (phân trang 1000 dòng)
+    const seen = {};
+    for (let from = 0; ; from += 1000) {
+      const { data: rows, error } = await sb.from('hv_docs').select('col,id,doc,t').eq('room', ROOM).range(from, from + 999);
+      if (error) throw error;
+      rows.forEach(r => { seen[r.col + '/' + r.id] = r.t || 0; accept(r.col, r.id, r.doc, 'sb'); });
+      if (rows.length < 1000) break;
+    }
+    status.supabase = 'online'; notify('status');
+    // đẩy những bản trên máy mới hơn máy chủ (ví dụ đơn tạo lúc mất mạng)
+    const up = [];
+    COLS.forEach(col => Object.entries(data[col]).forEach(([id, doc]) => { if ((seen[col + '/' + id] || 0) < (doc._t || 0)) up.push({ room: ROOM, col, id, doc, t: doc._t || 0 }); }));
+    for (let i = 0; i < up.length; i += 200) await sb.from('hv_docs').upsert(up.slice(i, i + 200));
+    return true;
+  } catch (e) { console.warn('Supabase', e); status.supabase = 'error'; status.sbError = String(e && (e.message || e)); notify('status'); sb = null; return false; }
+}
+function sbPut(col, id, d) { if (!sb) return; sb.from('hv_docs').upsert({ room: ROOM, col, id, doc: d, t: d._t }).then(r => { if (r.error) { status.supabase = 'error'; status.sbError = r.error.message; notify('status'); } }); }
+
 /* ---------- API ---------- */
 function clean(o) { return JSON.parse(JSON.stringify(o)); }
 const Store = {
@@ -117,16 +150,18 @@ const Store = {
     const d = clean(doc); delete d.id; d._t = Math.max(Date.now(), ((data[col][id] || {})._t || 0) + 1);
     accept(col, id, d, 'self');
     clients.forEach(e => e.ready && pubOne(e, col, id, d));
+    sbPut(col, id, d);
     if (fs) fs.collection('rooms').doc(ROOM).collection(col).doc(id).set(d).catch(() => { });
     return d;
   },
   update(col, id, patch) { const cur = data[col][id] && !data[col][id]._del ? data[col][id] : {}; return Store.set(col, id, Object.assign({}, cur, patch)); },
   del(col, id) { return Store.set(col, id, { _del: 1 }); },
   subscribe(fn) { subs.add(fn); return () => subs.delete(fn); },
-  online() { return status.mode === 'firebase' ? status.firebase === 'online' : Object.values(status.brokers).some(s => s === 'online'); },
+  online() { return status.mode === 'supabase' ? status.supabase === 'online' : status.mode === 'firebase' ? status.firebase === 'online' : Object.values(status.brokers).some(s => s === 'online'); },
   newId(p) { return (p || '') + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); },
   forgetLocal() { COLS.forEach(c => Object.keys(data[c]).forEach(id => lsDel(LS + c + '/' + id))); },
 };
 window.Store = Store;
-startFirebase().then(ok => { if (!ok) startMqtt(); });
+/* Supabase là nơi lưu chính khi được cấu hình; MQTT vẫn chạy song song để báo tức thời và làm dự phòng */
+startSupabase().then(ok => { if (ok) { startMqtt(); status.mode = 'supabase'; return; } return startFirebase().then(f => { if (!f) startMqtt(); }); });
 })();

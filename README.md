@@ -53,3 +53,17 @@ Thông tin nhà hàng, địa chỉ, giá và số điện thoại là dữ li�
 - Khách trên iPad: Món đã gọi → **Chuyển khoản bằng mã QR**.
 - Đổi tài khoản: Admin → Nhà hàng & cài đặt → Chuyển khoản (VietQR).
 
+
+## Hỗ trợ khách hàng (chatbot)
+- Trên iPad bấm **Hỗ trợ**. Trợ lý ảo hiểu tiếng Việt có dấu hoặc không dấu. Nó trả lời về món, giá, khuyến mãi, món chay, món không cay, Wi‑Fi, giờ mở cửa, địa chỉ và dị ứng, xem trạng thái món đã gọi, và hỗ trợ thanh toán QR.
+- Gõ “thêm 2 bò Mỹ và 1 trà đào”, trợ lý sẽ tự bỏ món vào giỏ. Gõ “gợi ý cho 4 người”, trợ lý đề xuất một combo và thêm cả combo vào giỏ bằng một chạm.
+- Khi khách cần người thật (“gặp nhân viên”, “khiếu nại”…), tin nhắn chuyển về **Admin → Hỗ trợ khách**. Nhân viên trả lời ngay và khách thấy trên iPad.
+- Sau khi thanh toán, khách đánh giá bằng sao và chọn nhận xét. Kết quả xem ở **Admin → Dữ liệu**.
+
+## Supabase (cơ sở dữ liệu thật)
+1. Vào supabase.com, đăng nhập bằng GitHub rồi bấm **New project** (gói miễn phí).
+2. Mở **SQL Editor** và dán lệnh SQL. Lệnh có sẵn trong **Admin → Dữ liệu** (bấm “Chép lệnh SQL”), sau đó bấm **Run**.
+3. Vào **Project Settings → API**, chép **Project URL** và khoá **anon public**.
+4. Dán 2 mã đó vào `config.js` ở mục `supabase: { url: '...', anonKey: '...' }` để mọi iPad tự dùng. Cách khác là dán vào Admin → Dữ liệu, nhưng cách này chỉ áp dụng cho máy đang dùng.
+- Khi đã kết nối, mọi đơn, hoá đơn, thực đơn, tin nhắn và đánh giá được lưu vĩnh viễn trong bảng `hv_docs` và đồng bộ tức thời qua Supabase Realtime. MQTT vẫn chạy song song để dự phòng.
+- Khoá anon là khoá công khai, được phép để trong trang web. Không bao giờ dán khoá `service_role` vào app.

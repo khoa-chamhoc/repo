@@ -1,0 +1,1 @@
+Supabase JS (MIT) — https://github.com/supabase/supabase-js

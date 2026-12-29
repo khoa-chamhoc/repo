@@ -303,7 +303,7 @@ function renderOrders() {
   const c = calc(mergeLines(op));
   $('#oFoot').innerHTML = op.length ? `<div class="sum"><span>Tạm tính</span><span>${fmt(c.sub)}</span></div>${c.promo ? `<div class="sum g"><span>${esc(c.promo.name)}</span><span>−${fmt(c.billDisc)}</span></div>` : ''}<div class="sum"><span>VAT ${c.vatPct}%</span><span>${fmt(c.vat)}</span></div><div class="sum t"><span>Dự kiến</span><span>${fmt(c.total)}</span></div>${cfg().bankQR ? `<button class="btn xl qrbtn" data-act="kQR">Chuyển khoản bằng mã QR</button>` : ''}<button class="btn p xl" data-call="bill">Yêu cầu thanh toán</button>` : '';
 }
-function openDrawer(id) { $$('.drawer').forEach(d => d.classList.toggle('on', d.id === id)); $('#scrim').classList.add('on'); if (id === 'cartD') renderCart(); else renderOrders(); }
+function openDrawer(id) { $$('.drawer').forEach(d => d.classList.toggle('on', d.id === id)); $('#scrim').classList.add('on'); if (id === 'cartD') renderCart(); else if (id === 'ordD') renderOrders(); else if (id === 'chatD' && window.HVChat) window.HVChat.open(); }
 function closeDrawers() { $$('.drawer').forEach(d => d.classList.remove('on')); $('#scrim').classList.remove('on'); }
 function sendOrder() {
   const ls = cartLines(); if (!ls.length) return;
@@ -393,13 +393,15 @@ function kioskOnData(col) {
     const tk = themeKey(); if (tk !== lastTheme) { lastTheme = tk; applyTheme(tk); if (col === 'config') toast('Giao diện đã đổi: ' + D.THEMES[tk].name); }
     renderKiosk(); renderCartBadge();
   }
+  if (col === 'msgs' && window.HVChat) window.HVChat.onMsgs();
   if (col === 'orders') {
     const op = openOrders(table); renderOrdersBadge();
     if (hadOpen && !op.length) {
       const paid = orders().some(o => String(o.table) === String(table) && o.status === 'paid' && Date.now() - (o._t || 0) < 120000);
       if (paid) {
-        $('#mABody').innerHTML = `<div class="sent"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#e0301e"/><path d="M50 22c8 12 18 17 18 31a18 18 0 0 1-36 0c0-9 5-13 8-19 2 6 5 9 7 9-2-8 0-14 3-21z" fill="#ffd36b"/></svg><h2>Cảm ơn quý khách!</h2><p class="mut">Bàn đã thanh toán xong. Hẹn gặp lại quý khách tại ${esc(cfg().name)}.</p><button class="btn p big" data-act="close">Đóng</button></div>`;
-        show('#mA'); setTimeout(() => { hide('#mA'); closeDrawers(); showWelcome(true); }, 9000);
+        $('#mABody').innerHTML = `<div class="sent"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#e0301e"/><path d="M50 22c8 12 18 17 18 31a18 18 0 0 1-36 0c0-9 5-13 8-19 2 6 5 9 7 9-2-8 0-14 3-21z" fill="#ffd36b"/></svg><h2>Cảm ơn quý khách!</h2><p class="mut">Bàn đã thanh toán xong. Hẹn gặp lại quý khách tại ${esc(cfg().name)}.</p>${window.HVChat ? window.HVChat.rateHTML(table) : ''}<button class="btn p big" data-act="close">Đóng</button></div>`;
+        if (window.HVChat) window.HVChat.reset();
+        show('#mA'); clearTimeout(kioskOnData.tt); kioskOnData.tt = setTimeout(() => { hide('#mA'); closeDrawers(); showWelcome(true); }, 30000);
       }
     }
     hadOpen = op.length > 0;
@@ -422,12 +424,13 @@ function badges() {
   const op = openOrders(), cl = openCalls();
   $('#nbPos').textContent = cl.filter(c => c.type === 'bill').length || '';
   $('#nbKit').textContent = (op.filter(o => o.status === 'new').length + cl.length) || '';
+  if (window.HVChat && $('#nbSup')) $('#nbSup').textContent = window.HVChat.unreadTotal() || '';
 }
 function renderPane(force) {
   const pane = $(`#amain [data-pane="${aTab}"]`);
   const ae = document.activeElement;
   if (!force && ae && pane.contains(ae) && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) return;
-  ({ pos: paneP, kitchen: paneK, dash: paneD, bills: paneB, promo: panePr, theme: paneT, menu: paneM, settings: paneS })[aTab](pane);
+  ({ pos: paneP, kitchen: paneK, dash: paneD, bills: paneB, promo: panePr, theme: paneT, menu: paneM, settings: paneS, support: el => window.HVChat.adminPane(el), data: el => window.HVChat.dataPane(el) })[aTab](pane);
 }
 let beepCtx = null;
 function beep(n) { try { beepCtx = beepCtx || new (window.AudioContext || window.webkitAudioContext)(); for (let i = 0; i < (n || 2); i++) { const o = beepCtx.createOscillator(), g = beepCtx.createGain(); o.frequency.value = 880 + i * 220; g.gain.setValueAtTime(0.0001, beepCtx.currentTime + i * 0.18); g.gain.exponentialRampToValueAtTime(0.25, beepCtx.currentTime + i * 0.18 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, beepCtx.currentTime + i * 0.18 + 0.16); o.connect(g).connect(beepCtx.destination); o.start(beepCtx.currentTime + i * 0.18); o.stop(beepCtx.currentTime + i * 0.18 + 0.2); } } catch (e) { /* */ } }
@@ -435,6 +438,7 @@ function adminOnData(col) {
   if (route !== 'admin' || !adminOK) return;
   if (col === 'orders' && knownOrders) { orders().forEach(o => { if (!knownOrders.has(o.id)) { knownOrders.add(o.id); if (o.status === 'new' && o.src === 'table' && Date.now() - o.t < 60000) { beep(2); toast('Đơn mới từ ' + tName(o.table) + ': ' + o.items.reduce((a, l) => a + l.qty, 0) + ' món'); } } }); }
   if (col === 'calls' && knownCalls) { S.all('calls').forEach(c => { if (!knownCalls.has(c.id)) { knownCalls.add(c.id); if (!c.done && Date.now() - c.t < 60000) { beep(3); toast(tName(c.table) + ': ' + CALLS[c.type], 5000); } } }); }
+  if (col === 'msgs' && window.HVChat) window.HVChat.adminOnMsgs();
   $('#aName').textContent = cfg().name;
   badges(); if (col !== 'status') renderPane(false);
 }
@@ -769,6 +773,7 @@ function confirmModal(title, text, okLabel, cb) {
 }
 
 /* ================= Sự kiện ================= */
+window.HVAPP = { $, $$, esc, fmt, cfg, menu, item, promos, promoActive, priceOf, promoValue, promoScope, addToCart, cartLines, calc, mergeLines, openOrders, bills, call, openDrawer, closeDrawers, openDish, img, show, hide, toast, tName, ST, hm, ago, head, beep, renderPane: f => renderPane(f), getTable: () => table, kQR: () => ACT.kQR() };
 const ACT = {
   goKiosk: () => { lsSet('hv:table', $('#homeTable').value); go('ban'); },
   goAdmin: () => go('admin'),
@@ -777,6 +782,10 @@ const ACT = {
   callOpen: () => show('#mCall'),
   ordersOpen: () => openDrawer('ordD'),
   cartOpen: () => openDrawer('cartD'),
+  chatOpen: () => { hide('#mCall'); openDrawer('chatD'); },
+  supEnd: b => confirmModal('Kết thúc hội thoại?', 'Xoá các tin nhắn của ' + tName(b.dataset.t) + '.', 'Kết thúc', () => window.HVChat.supEnd(b.dataset.t)),
+  bkExport: () => window.HVChat.bkExport(),
+  sqlCopy: () => { try { navigator.clipboard.writeText(window.HVChat.SQL); toast('Đã chép lệnh SQL.'); } catch (e) { toast('Hãy bôi đen và chép thủ công.'); } },
   drawerClose: closeDrawers,
   sendOrder,
   close: b => { const m = b.closest('.modal'); if (m) m.classList.remove('on'); if (m && m.id === 'mPin' && pinCb) { const cb = pinCb; pinCb = null; cb(false); } },
