@@ -73,5 +73,5 @@ Thông tin nhà hàng, địa chỉ, giá và số điện thoại là dữ li�
 - AI nhận thực đơn, giá, khuyến mãi, giỏ món và trạng thái món của bàn, nên trả lời đúng dữ liệu của quán và có thể kèm thẻ món để khách bấm “+”.
 - Đường đi: iPad → Supabase Edge Function `hv-ai` (mã ở `supabase/functions/hv-ai/index.ts`) → Claude API. Khoá AI chỉ nằm trong Secrets của Supabase, không có trong trang web.
 - Bảo vệ: chỉ nhận yêu cầu từ trang khoa-chamhoc.github.io, giới hạn 300 câu hỏi mỗi ngày (bảng `hv_ai_usage`), câu hỏi tối đa 400 ký tự.
-- Bật AI: Supabase → Edge Functions → Secrets → thêm `ANTHROPIC_API_KEY` (khoá tạo tại platform.claude.com). Tuỳ chọn `HV_AI_MODEL` (mặc định `claude-opus-5-6`; `claude-haiku-5-5` rẻ hơn nhiều) và `HV_AI_DAILY` (giới hạn/ngày).
+- Bật AI: Supabase → Edge Functions → Secrets → thêm `ANTHROPIC_API_KEY` (khoá tạo tại platform.claude.com). Mặc định dùng `claude-haiku-5-5` (rẻ, khoảng 15đ một câu). Muốn trả lời hay hơn: thêm secret `HV_AI_MODEL` = `claude-opus-5-6` (khoảng 500đ một câu). Tuỳ chọn và `HV_AI_DAILY` (giới hạn/ngày).
 - Khi chưa có khoá hoặc mất mạng, chatbot tự quay về câu trả lời có sẵn, không bị lỗi.

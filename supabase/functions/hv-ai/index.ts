@@ -1,11 +1,11 @@
 // Supabase Edge Function "hv-ai": trợ lý AI cho chatbot Hoả Vân.
 // Khoá ANTHROPIC_API_KEY chỉ nằm ở máy chủ Supabase (Secrets), không bao giờ có trong trang web.
-// Tuỳ chọn: HV_AI_MODEL (mặc định claude-opus-5-6), HV_AI_DAILY (giới hạn số câu hỏi/ngày, mặc định 300).
+// Tuỳ chọn: HV_AI_MODEL (mặc định claude-haiku-5-5; đổi sang claude-opus-5-6 để trả lời hay hơn), HV_AI_DAILY (giới hạn số câu hỏi/ngày, mặc định 300).
 import Anthropic from "npm:@anthropic-ai/sdk@1";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const ALLOW = [/^https:\/\/khoa-chamhoc\.github\.io$/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/];
-const MODEL = Deno.env.get("HV_AI_MODEL") || "claude-opus-5-6";
+const MODEL = Deno.env.get("HV_AI_MODEL") || "claude-haiku-5-5";
 const DAILY = Number(Deno.env.get("HV_AI_DAILY") || 300);
 
 const SYSTEM = `Bạn là trợ lý ảo của một nhà hàng lẩu, trả lời khách đang ngồi tại bàn qua iPad gọi món.
