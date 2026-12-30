@@ -39,10 +39,10 @@ function findDishes(q) {
 const LOG_KEY = () => 'hv:chat:' + A.getTable();
 let log = [], mode = 'bot', seen = new Set(), unread = 0, since = 0;
 function loadLog() {
-  try { const j = JSON.parse(sessionStorage.getItem(LOG_KEY()) || 'null'); if (j) { log = j.log || []; mode = j.mode || 'bot'; since = j.since || Date.now(); seen = new Set(j.seen || []); return; } } catch (e) { /* */ }
+  try { const j = JSON.parse(sessionStorage.getItem(LOG_KEY()) || 'null'); if (j) { log = (j.log || []).filter(m => !m.pending); mode = j.mode || 'bot'; since = j.since || Date.now(); seen = new Set(j.seen || []); return; } } catch (e) { /* */ }
   log = []; mode = 'bot'; since = Date.now(); seen = new Set();
 }
-function saveLog() { try { sessionStorage.setItem(LOG_KEY(), JSON.stringify({ log: log.slice(-80), mode, since, seen: Array.from(seen).slice(-200) })); } catch (e) { /* */ } }
+function saveLog() { try { sessionStorage.setItem(LOG_KEY(), JSON.stringify({ log: log.filter(m => !m.pending).slice(-80), mode, since, seen: Array.from(seen).slice(-200) })); } catch (e) { /* */ } }
 function reset() { try { sessionStorage.removeItem(LOG_KEY()); } catch (e) { /* */ } loadLog(); unread = 0; badge(); if ($('#chatD.on')) render(); }
 
 function push(from, html, chips) { log.push({ from, html, chips: chips || null, t: Date.now() }); saveLog(); render(); }
@@ -116,6 +116,11 @@ function answer(raw) {
     bot(`Gợi ý cho <b>${n} người</b> (khoảng ${fmt(comboTotal(ls))}, đã tính khuyến mãi theo món):<div class="clist">${ls.map(([id, k]) => dishCard(id, k)).join('')}</div>`, [['Thêm cả combo vào giỏ', 'combo:' + n], ['Mở giỏ món', 'cart']]);
     return;
   }
+  if (OPENQ.test(q) && aiReady()) { askAI(raw, () => answerRules(q, raw, true)); return; }
+  answerRules(q, raw);
+}
+function answerRules(q, raw, noAI) {
+  const c = A.cfg(), now = new Date(), dishes = findDishes(q);
   if (dishes.length && has(q, 'gia', 'bao nhieu', 'nhieu tien', 'may tien', 'bn')) {
     bot(dishes.map(d => { const m = A.item(d.id), p = A.priceOf(m, now); return `<b>${esc(m.name)}</b>: ${fmt(p.price)}${p.price < p.orig ? ` (giá gốc ${fmt(p.orig)}, đang giảm nhờ “${esc(p.promo.name)}”)` : ''}${m.on === false ? ' · <i>tạm hết</i>' : ''}`; }).join('<br>') + list(dishes.map(d => d.id)));
     return;
@@ -159,7 +164,54 @@ function answer(raw) {
   if (dishes.length) { bot('Món bạn hỏi đây:' + list(dishes.map(d => d.id))); return; }
   if (has(q, 'xin chao', 'chao', 'hello', 'hi', 'alo', 'ban oi', 'em oi', 'shop')) { bot('Chào bạn! Bạn cần mình giúp gì nè?', BASE_CHIPS); return; }
   if (has(q, 'cam on', 'thanks', 'thank', 'ok', 'oke', 'tot', 'tuyet')) { bot('Cảm ơn bạn! Chúc bạn ngon miệng 🍲', BASE_CHIPS.slice(0, 4)); return; }
-  bot('Mình chưa hiểu ý bạn lắm. Bạn thử hỏi theo các gợi ý bên dưới, hoặc nhắn trực tiếp cho nhân viên nhé.', BASE_CHIPS);
+  if (noAI) notUnderstood(); else askAI(raw, notUnderstood);
+}
+const notUnderstood = () => bot('Mình chưa hiểu ý bạn lắm. Bạn thử hỏi theo các gợi ý bên dưới, hoặc nhắn trực tiếp cho nhân viên nhé.', BASE_CHIPS);
+
+/* ---------- AI (Claude) trả lời câu hỏi mở ----------
+   Gọi Supabase Edge Function "hv-ai" (khoá AI nằm ở máy chủ, không có trong trang).
+   Thao tác (thêm món, gọi nhân viên, thanh toán) vẫn do luật ở trên xử lý ngay; AI lo các câu hỏi tự do.
+   Nếu AI chưa bật / lỗi mạng: tự quay về câu trả lời có sẵn. */
+const OPENQ = /(^| )(nhu the nao|the nao|lam sao|tai sao|vi sao|khac gi|khac nhau|so sanh|co nen|nen chon|la gi|la mon gi|giai thich|cach an|an sao|an kem|an voi|calo|dinh duong|healthy|giam can|tu van|hop voi|phu hop)( |$)/;
+let aiOffUntil = 0;
+const aiReady = () => Date.now() > aiOffUntil && !!sbCfg();
+function sbCfg() {
+  try { const o = JSON.parse(localStorage.getItem('hv:sb') || 'null'); if (o && o.url) return o; } catch (e) { /* */ }
+  const c = (window.HV_CONFIG || {}).supabase; return c && c.url ? c : null;
+}
+const txt = h => { const d = document.createElement('div'); d.innerHTML = h || ''; d.querySelectorAll('.clist,.cchips').forEach(x => x.remove()); return d.textContent.replace(/\s+/g, ' ').trim(); };
+function aiCtx() {
+  const c = A.cfg(), now = new Date(), cat = id => (D.CATS.find(x => x.id === id) || {}).name || id;
+  const menu = A.menu().map(m => { const p = A.priceOf(m, now); return [m.id, m.name, cat(m.cat), p.price + 'đ' + (p.price < p.orig ? ' (gốc ' + p.orig + 'đ)' : ''), (m.tags || []).join(' '), m.on === false ? 'TẠM HẾT' : '', m.desc || ''].join(' | '); }).join('\n');
+  const promos = A.promos().filter(p => A.promoActive(p, now)).map(p => `- ${p.name} (${A.promoValue(p)}): ${p.desc || A.promoScope(p)}`).join('\n') || '(không có)';
+  const cart = A.cartLines().map(l => `${l.qty} × ${l.name}`).join(', ') || '(trống)';
+  const ords = A.openOrders(A.getTable()).map(o => `lúc ${A.hm(o.t)}: ${A.ST[o.status] || o.status}, ${o.items.map(l => l.qty + '×' + l.name).join(', ')}`).join('\n') || '(chưa gọi)';
+  return `Tên quán: ${c.name}\nGiờ mở cửa: ${c.hours || '?'}\nĐịa chỉ: ${c.address || '?'}\nĐiện thoại: ${c.phone || '?'}\nWi-Fi: ${c.wifi || 'hỏi nhân viên'}\nThanh toán: tiền mặt, thẻ, chuyển khoản QR (nút "Thanh toán" trên iPad). VAT ${c.vat != null ? c.vat : 8}%.\nBàn của khách: ${A.tName(A.getTable())}\nGiờ hiện tại: ${now.toLocaleString('vi-VN')}\n\nTHỰC ĐƠN (id | tên | nhóm | giá hiện tại | nhãn: spicy=cay, veg=chay, best=bán chạy | tình trạng | mô tả):\n${menu}\n\nKHUYẾN MÃI ĐANG CHẠY:\n${promos}\n\nGIỎ MÓN CHƯA GỬI: ${cart}\nCÁC LƯỢT ĐÃ GỬI BẾP:\n${ords}`;
+}
+function aiHTML(t) {
+  let ids = []; t = String(t).replace(/^\s*MON\s*:\s*(.+)$/gmi, (_, l) => { ids = ids.concat(l.split(/[,\s]+/)); return ''; }).trim();
+  ids = Array.from(new Set(ids.map(x => x.trim()).filter(id => id && A.item(id)))).slice(0, 4);
+  const body = esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^[-•*] /gm, '• ').replace(/\n/g, '<br>');
+  return body + (ids.length ? list(ids) : '') + '<span class="aitag">✦ Trợ lý AI</span>';
+}
+function askAI(raw, fallback) {
+  const cfg = sbCfg();
+  if (!cfg || Date.now() < aiOffUntil) { fallback(); return; }
+  const hist = log.slice(0, -1).filter(m => m.from === 'me' || m.from === 'bot').slice(-8).map(m => ({ r: m.from === 'me' ? 'user' : 'assistant', t: txt(m.html).slice(0, 600) })).filter(h => h.t);
+  log.push({ from: 'bot', html: '<span class="typing"><i></i><i></i><i></i></span>', pending: 1, t: Date.now() }); render();
+  const entry = log[log.length - 1];
+  const done = () => { const i = log.indexOf(entry); if (i >= 0) log.splice(i, 1); };
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 30000);
+  fetch(cfg.url.replace(/\/$/, '') + '/functions/v1/hv-ai', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', apikey: cfg.anonKey }, body: JSON.stringify({ q: String(raw).slice(0, 400), ctx: aiCtx().slice(0, 14000), hist }) })
+    .then(r => r.json().catch(() => ({ error: 'http' + r.status })))
+    .then(j => {
+      clearTimeout(to); done();
+      if (j && j.text) { bot(aiHTML(j.text), [['Gặp nhân viên', 'staff'], ['Món bán chạy', 'q:món bán chạy']]); return; }
+      const e = j && j.error;
+      if (e === 'no_key' || e === 'bad_key' || e === 'origin' || e === 'cap') aiOffUntil = Date.now() + 10 * 60000;
+      fallback();
+    })
+    .catch(() => { clearTimeout(to); done(); aiOffUntil = Date.now() + 60000; fallback(); });
 }
 function toStaff(fromBot) {
   mode = 'staff'; saveLog();
@@ -326,6 +378,6 @@ function bkExport() {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'hoavan-saoluu-' + D.ymd(new Date()) + '.json'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 
-window.HVChat = { open, reset, onMsgs, rateHTML, adminPane, dataPane, adminOnMsgs, unreadTotal, supEnd, bkExport, SQL, answer, norm, findDishes, loadLog };
+window.HVChat = { open, reset, onMsgs, rateHTML, adminPane, dataPane, adminOnMsgs, unreadTotal, supEnd, bkExport, SQL, answer, norm, findDishes, loadLog, askAI, aiCtx, aiHTML };
 loadLog();
 })();
