@@ -69,9 +69,10 @@ Thông tin nhà hàng, địa chỉ, giá và số điện thoại là dữ li�
 - Khoá anon là khoá công khai, được phép để trong trang web. Không bao giờ dán khoá `service_role` vào app.
 
 ## Trợ lý AI trong chatbot (bản 4)
-- Câu hỏi tự do (ví dụ “ăn lẩu thế nào cho ngon”, “món nào hợp người giảm cân”, hoặc câu trợ lý chưa hiểu) được gửi tới AI Claude. Thao tác như thêm món, gọi nhân viên, thanh toán vẫn do trợ lý có sẵn xử lý ngay.
+- Câu hỏi tự do (ví dụ “ăn lẩu thế nào cho ngon”, “món nào hợp người giảm cân”, hoặc câu trợ lý chưa hiểu) được gửi tới AI. Thao tác như thêm món, gọi nhân viên, thanh toán vẫn do trợ lý có sẵn xử lý ngay.
 - AI nhận thực đơn, giá, khuyến mãi, giỏ món và trạng thái món của bàn, nên trả lời đúng dữ liệu của quán và có thể kèm thẻ món để khách bấm “+”.
-- Đường đi: iPad → Supabase Edge Function `hv-ai` (mã ở `supabase/functions/hv-ai/index.ts`) → Claude API. Khoá AI chỉ nằm trong Secrets của Supabase, không có trong trang web.
+- Đường đi: iPad → Supabase Edge Function `hv-ai` (mã ở `supabase/functions/hv-ai/index.ts`) → Google Gemini (miễn phí) hoặc Claude (trả phí). Khoá AI chỉ nằm trong Secrets của Supabase, không có trong trang web.
 - Bảo vệ: chỉ nhận yêu cầu từ trang khoa-chamhoc.github.io, giới hạn 300 câu hỏi mỗi ngày (bảng `hv_ai_usage`), câu hỏi tối đa 400 ký tự.
-- Bật AI: Supabase → Edge Functions → Secrets → thêm `ANTHROPIC_API_KEY` (khoá tạo tại platform.claude.com). Mặc định dùng `claude-haiku-5-5` (rẻ, khoảng 15đ một câu). Muốn trả lời hay hơn: thêm secret `HV_AI_MODEL` = `claude-opus-5-6` (khoảng 500đ một câu). Có thể thêm `HV_AI_DAILY` để đổi giới hạn số câu mỗi ngày.
-- Khi chưa có khoá hoặc mất mạng, chatbot tự quay về câu trả lời có sẵn, không bị lỗi.
+- Bật AI miễn phí: tạo khoá tại aistudio.google.com (Get API key), rồi Supabase → Edge Functions → Secrets → thêm `GEMINI_API_KEY`. Mô hình mặc định `gemini-3.5-flash` (đổi bằng secret `GEMINI_MODEL`). Lưu ý: ở gói miễn phí, Google được dùng nội dung câu hỏi để cải thiện sản phẩm, nên khách không nên gõ thông tin cá nhân vào chat.
+- Dùng Claude thay thế (trả phí): thêm `ANTHROPIC_API_KEY` và không đặt `GEMINI_API_KEY`. Mặc định `claude-haiku-5-5`, đổi bằng `HV_AI_MODEL`.
+- Khi chưa có khoá, hết lượt miễn phí hoặc mất mạng, chatbot tự quay về câu trả lời có sẵn, không bị lỗi.

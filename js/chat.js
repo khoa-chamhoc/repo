@@ -168,8 +168,8 @@ function answerRules(q, raw, noAI) {
 }
 const notUnderstood = () => bot('Mình chưa hiểu ý bạn lắm. Bạn thử hỏi theo các gợi ý bên dưới, hoặc nhắn trực tiếp cho nhân viên nhé.', BASE_CHIPS);
 
-/* ---------- AI (Claude) trả lời câu hỏi mở ----------
-   Gọi Supabase Edge Function "hv-ai" (khoá AI nằm ở máy chủ, không có trong trang).
+/* ---------- AI trả lời câu hỏi mở ----------
+   Gọi Supabase Edge Function "hv-ai" (Google Gemini miễn phí hoặc Claude; khoá AI nằm ở máy chủ, không có trong trang).
    Thao tác (thêm món, gọi nhân viên, thanh toán) vẫn do luật ở trên xử lý ngay; AI lo các câu hỏi tự do.
    Nếu AI chưa bật / lỗi mạng: tự quay về câu trả lời có sẵn. */
 const OPENQ = /(^| )(nhu the nao|the nao|lam sao|tai sao|vi sao|khac gi|khac nhau|so sanh|co nen|nen chon|la gi|la mon gi|giai thich|cach an|an sao|an kem|an voi|calo|dinh duong|healthy|giam can|tu van|hop voi|phu hop)( |$)/;
@@ -209,6 +209,7 @@ function askAI(raw, fallback) {
       if (j && j.text) { bot(aiHTML(j.text), [['Gặp nhân viên', 'staff'], ['Món bán chạy', 'q:món bán chạy']]); return; }
       const e = j && j.error;
       if (e === 'no_key' || e === 'bad_key' || e === 'origin' || e === 'cap') aiOffUntil = Date.now() + 10 * 60000;
+      else if (e === 'rate') aiOffUntil = Date.now() + 2 * 60000;
       fallback();
     })
     .catch(() => { clearTimeout(to); done(); aiOffUntil = Date.now() + 60000; fallback(); });

@@ -1,11 +1,14 @@
 // Supabase Edge Function "hv-ai": trợ lý AI cho chatbot Hoả Vân.
-// Khoá ANTHROPIC_API_KEY chỉ nằm ở máy chủ Supabase (Secrets), không bao giờ có trong trang web.
-// Tuỳ chọn: HV_AI_MODEL (mặc định claude-haiku-5-5; đổi sang claude-opus-5-6 để trả lời hay hơn), HV_AI_DAILY (giới hạn số câu hỏi/ngày, mặc định 300).
+// Khoá AI chỉ nằm ở máy chủ Supabase (Secrets), không bao giờ có trong trang web.
+// - GEMINI_API_KEY (ưu tiên): Google Gemini gói miễn phí, tạo khoá ở aistudio.google.com. Tuỳ chọn GEMINI_MODEL (mặc định gemini-3.5-flash).
+// - ANTHROPIC_API_KEY (nếu không có khoá Gemini): Claude, trả phí. Tuỳ chọn HV_AI_MODEL (mặc định claude-haiku-5-5).
+// HV_AI_DAILY: giới hạn số câu hỏi/ngày (mặc định 300).
 import Anthropic from "npm:@anthropic-ai/sdk@1";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const ALLOW = [/^https:\/\/khoa-chamhoc\.github\.io$/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/];
 const MODEL = Deno.env.get("HV_AI_MODEL") || "claude-haiku-5-5";
+const GMODEL = Deno.env.get("GEMINI_MODEL") || "gemini-3.5-flash";
 const DAILY = Number(Deno.env.get("HV_AI_DAILY") || 300);
 
 const SYSTEM = `Bạn là trợ lý ảo của một nhà hàng lẩu, trả lời khách đang ngồi tại bàn qua iPad gọi món.
@@ -47,8 +50,9 @@ Deno.serve(async (req) => {
   if (!okOrigin) return json({ error: "origin" }, 403, "");
   if (req.method !== "POST") return json({ error: "method" }, 405, origin);
 
+  const gkey = Deno.env.get("GEMINI_API_KEY");
   const key = Deno.env.get("ANTHROPIC_API_KEY");
-  if (!key) return json({ error: "no_key" }, 503, origin);
+  if (!gkey && !key) return json({ error: "no_key" }, 503, origin);
 
   let body: { q?: string; ctx?: string; hist?: { r: string; t: string }[] };
   try { body = await req.json(); } catch { return json({ error: "bad_json" }, 400, origin); }
@@ -69,8 +73,10 @@ Deno.serve(async (req) => {
   else msgs.push({ role: "user", content: q });
 
   if (!(await underCap())) return json({ error: "cap" }, 429, origin);
+  const system = SYSTEM + "\n\nDỮ LIỆU QUÁN (cập nhật lúc khách hỏi):\n" + ctx;
+  if (gkey) return await gemini(gkey, system, msgs, origin);
 
-  const client = new Anthropic({ apiKey: key, maxRetries: 1, timeout: 25000 });
+  const client = new Anthropic({ apiKey: key!, maxRetries: 1, timeout: 25000 });
   const params = {
     model: MODEL,
     max_tokens: 4000,
@@ -104,3 +110,37 @@ Deno.serve(async (req) => {
     return json({ error: "ai" }, 502, origin);
   }
 });
+
+// Google Gemini (REST generateContent). Hết lượt miễn phí -> 429 "rate", app tự quay về trợ lý kịch bản.
+async function gemini(gkey: string, system: string, msgs: { role: string; content: string }[], origin: string): Promise<Response> {
+  const body = JSON.stringify({
+    systemInstruction: { parts: [{ text: system }] },
+    contents: msgs.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
+    generationConfig: { maxOutputTokens: 4096 },
+  });
+  const call = (model: string) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": gkey }, body, signal: AbortSignal.timeout(25000),
+  });
+  try {
+    let r = await call(GMODEL);
+    if (r.status === 404 && GMODEL !== "gemini-2.5-flash") r = await call("gemini-2.5-flash");
+    // deno-lint-ignore no-explicit-any
+    const j: any = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      console.error("hv-ai gemini", r.status, JSON.stringify(j?.error || {}).slice(0, 300));
+      if (r.status === 429) return json({ error: "rate" }, 429, origin);
+      if (r.status === 400 || r.status === 401 || r.status === 403) return json({ error: "bad_key" }, 503, origin);
+      return json({ error: "ai" }, 502, origin);
+    }
+    const cand = j?.candidates?.[0];
+    const text = (cand?.content?.parts || []).filter((p: { text?: string; thought?: boolean }) => p.text && !p.thought).map((p: { text: string }) => p.text).join("").trim();
+    if (!text) {
+      if (cand?.finishReason === "SAFETY" || j?.promptFeedback?.blockReason) return json({ text: "Xin lỗi, mình không trả lời được câu này. Bạn nhắn nhân viên giúp mình nhé." }, 200, origin);
+      return json({ error: "empty_reply" }, 502, origin);
+    }
+    return json({ text, model: j?.modelVersion || GMODEL }, 200, origin);
+  } catch (e) {
+    console.error("hv-ai gemini error", String((e as Error)?.message || e).slice(0, 300));
+    return json({ error: "ai" }, 502, origin);
+  }
+}
